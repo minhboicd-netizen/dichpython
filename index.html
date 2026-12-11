@@ -200,6 +200,7 @@
             <option value="syntax_error">6. Code lỗi cú pháp (Kiểm thử báo lỗi)</option>
             <option value="try_warnings">7. Try/Except &amp; Cảnh báo tĩnh (chia 0, biến lạ)</option>
             <option value="main_guard">8. Chương trình chuẩn có main() &amp; if __name__ == "__main__"</option>
+            <option value="rsa_crypto">9. Mật mã RSA cơ bản (Crypto.Util.number &amp; pow)</option>
           </select>
           <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -504,6 +505,82 @@ AUGOP_VN = {
     ast.Pow: ("Lũy thừa trực tiếp", "với số mũ", "**"),
 }
 
+# Mô tả ngắn cho các thư viện chuẩn & thư viện phổ biến (mật mã, toán học, hệ thống, dữ liệu)
+LIBRARY_DESC_VN = {
+    "Crypto.Util.number": "thư viện mật mã hỗ trợ số nguyên lớn, số nguyên tố và nghịch đảo modulo (PyCryptodome)",
+    "Cryptodome.Util.number": "thư viện mật mã hỗ trợ số nguyên lớn, số nguyên tố và nghịch đảo modulo (PyCryptodome)",
+    "Crypto.Util.Padding": "thư viện thêm/gỡ lớp đệm (padding) cho mật mã khối",
+    "Cryptodome.Util.Padding": "thư viện thêm/gỡ lớp đệm (padding) cho mật mã khối",
+    "Crypto.Cipher": "thư viện thuật toán mã hóa đối xứng/bất đối xứng (AES, DES, RSA...)",
+    "Cryptodome.Cipher": "thư viện thuật toán mã hóa đối xứng/bất đối xứng (AES, DES, RSA...)",
+    "Crypto.PublicKey": "thư viện tạo và xử lý khóa công khai/bí mật (RSA, DSA, ECC)",
+    "Crypto.Hash": "thư viện hàm băm mật mã (PyCryptodome)",
+    "Crypto.Random": "thư viện sinh dữ liệu ngẫu nhiên an toàn mật mã",
+    "gmpy2": "thư viện tính toán số nguyên lớn siêu tốc (căn bậc k, nghịch đảo modulo, số nguyên tố)",
+    "hashlib": "thư viện hàm băm mật mã chuẩn (MD5, SHA-1, SHA-256, SHA-512...)",
+    "hmac": "thư viện tạo mã xác thực thông điệp HMAC",
+    "base64": "thư viện mã hóa và giải mã Base64 / Base32 / Base16",
+    "binascii": "thư viện chuyển đổi giữa dữ liệu nhị phân (bytes) và hệ thập lục phân (hex)",
+    "secrets": "thư viện sinh khóa và số ngẫu nhiên an toàn cho mật mã",
+    "math": "thư viện toán học chuẩn (căn bậc hai, lượng giác, ƯCLN, giai thừa...)",
+    "random": "thư viện sinh số ngẫu nhiên và lấy mẫu",
+    "json": "thư viện đọc và ghi dữ liệu định dạng JSON",
+    "re": "thư viện xử lý biểu thức chính quy (Regex)",
+    "os": "thư viện tương tác với hệ điều hành, thư mục và biến môi trường",
+    "sys": "thư viện tương tác với trình thông dịch Python và tham số hệ thống",
+    "pathlib": "thư viện thao tác đường dẫn tệp/thư mục theo hướng đối tượng",
+    "time": "thư viện đo thời gian và tạm dừng chương trình",
+    "datetime": "thư viện xử lý ngày tháng và thời gian",
+    "collections": "thư viện cấu trúc dữ liệu nâng cao (Counter, defaultdict, deque...)",
+    "itertools": "thư viện công cụ tạo tổ hợp, chỉnh hợp và lặp nâng cao",
+    "functools": "thư viện hàm bậc cao và bộ nhớ đệm (reduce, lru_cache, partial...)",
+    "heapq": "thư viện hàng đợi ưu tiên (min-heap)",
+    "bisect": "thư viện tìm kiếm nhị phân trên danh sách đã sắp xếp",
+    "struct": "thư viện đóng gói và giải nén dữ liệu nhị phân kiểu C",
+    "string": "thư viện hằng số ký tự (chữ cái, chữ số, dấu câu)",
+    "socket": "thư viện lập trình mạng TCP/UDP",
+    "requests": "thư viện gửi yêu cầu HTTP/API",
+    "numpy": "thư viện tính toán mảng và ma trận số học",
+    "pandas": "thư viện phân tích và xử lý bảng dữ liệu",
+}
+
+BINOP_PRECEDENCE = {
+    ast.BitOr: 1,
+    ast.BitXor: 2,
+    ast.BitAnd: 3,
+    ast.LShift: 4,
+    ast.RShift: 4,
+    ast.Add: 5,
+    ast.Sub: 5,
+    ast.Mult: 6,
+    ast.MatMult: 6,
+    ast.Div: 6,
+    ast.FloorDiv: 6,
+    ast.Mod: 6,
+    ast.Pow: 7,
+}
+
+
+def extract_import_map(tree):
+    """
+    Ánh xạ tên cục bộ (kể cả bí danh as) sang đường dẫn đầy đủ của hàm/module đã import.
+    VD: from Crypto.Util.number import bytes_to_long as b2l -> {"b2l": "Crypto.Util.number.bytes_to_long"}
+    """
+    imp_map = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                local = alias.asname if alias.asname else alias.name.split(".")[0]
+                imp_map[local] = alias.name if alias.asname else local
+        elif isinstance(node, ast.ImportFrom):
+            mod = ("." * node.level) + (node.module or "")
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                local = alias.asname if alias.asname else alias.name
+                imp_map[local] = f"{mod}.{alias.name}" if mod else alias.name
+    return imp_map
+
 
 def safe_unparse(node):
     """Chuyển nút AST về chuỗi mã Python an toàn."""
@@ -639,9 +716,11 @@ class ProgramSummarizer:
     3. Tổng hợp bản đồ cấu trúc nhanh (import, vòng lặp, điều kiện, I/O, biến chính).
     """
 
-    def __init__(self, tree):
+    def __init__(self, tree, code=""):
         self.tree = tree
-        self.expr = ExprTranslator()
+        self.code = code
+        self.import_map = extract_import_map(tree)
+        self.expr = ExprTranslator(self.import_map, code)
         self.imports = []
         self.functions = []
         self.function_details = []
@@ -710,9 +789,23 @@ class ProgramSummarizer:
             "has_file": False,
             "has_sort_minmax": False,
             "has_return": False,
+            "has_rsa_crypto": False,
+            "has_mod_pow": False,
+            "has_hashing": False,
+            "has_encoding": False,
+            "has_regex": False,
+            "has_json": False,
+            "has_random": False,
         }
 
         string_methods = {"split", "join", "strip", "replace", "lower", "upper", "title", "startswith", "endswith"}
+        crypto_funcs = {
+            "bytes_to_long", "long_to_bytes", "getPrime", "getStrongPrime", "inverse", "GCD",
+            "isPrime", "pad", "unpad", "get_random_bytes", "getRandomNBitInteger", "invert", "iroot"
+        }
+        hash_funcs = {"md5", "sha1", "sha256", "sha512", "sha3_256", "sha224", "sha384", "pbkdf2_hmac"}
+        enc_funcs = {"b64encode", "b64decode", "b16encode", "b16decode", "b32encode", "b32decode", "hexlify", "unhexlify"}
+        rand_funcs = {"randint", "randrange", "random", "uniform", "choice", "shuffle", "sample", "token_bytes", "token_hex"}
 
         def inspect(cur, in_loop=False):
             if isinstance(cur, (ast.For, ast.AsyncFor)):
@@ -759,6 +852,8 @@ class ProgramSummarizer:
             elif isinstance(cur, ast.Call):
                 if isinstance(cur.func, ast.Name):
                     fn = cur.func.id
+                    canon = self.import_map.get(fn, fn)
+                    short = canon.split(".")[-1]
                     if fn == "input":
                         traits["has_input"] = True
                     elif fn == "print":
@@ -769,8 +864,21 @@ class ProgramSummarizer:
                         traits["has_sum_acc"] = True
                     elif fn in ("sorted", "max", "min"):
                         traits["has_sort_minmax"] = True
+                    elif fn == "pow" and len(cur.args) == 3:
+                        traits["has_mod_pow"] = True
+                        traits["has_rsa_crypto"] = True
+                    if short in crypto_funcs or canon.startswith(("Crypto.", "Cryptodome.")):
+                        traits["has_rsa_crypto"] = True
+                    if short in hash_funcs or canon.startswith("hashlib."):
+                        traits["has_hashing"] = True
+                    if short in enc_funcs or canon.startswith(("base64.", "binascii.")):
+                        traits["has_encoding"] = True
+                    if short in rand_funcs or canon.startswith(("random.", "secrets.")):
+                        traits["has_random"] = True
                 elif isinstance(cur.func, ast.Attribute):
                     m = cur.func.attr
+                    base_name = safe_unparse(cur.func.value)
+                    canon_base = self.import_map.get(base_name, base_name)
                     if m == "append" and in_loop:
                         traits["has_list_append"] = True
                     elif m in string_methods:
@@ -779,6 +887,18 @@ class ProgramSummarizer:
                         traits["has_file"] = True
                     elif m == "sort":
                         traits["has_sort_minmax"] = True
+                    elif m in ("encrypt", "decrypt"):
+                        traits["has_rsa_crypto"] = True
+                    elif m in ("hexdigest", "digest") or canon_base == "hashlib":
+                        traits["has_hashing"] = True
+                    elif m in enc_funcs or canon_base in ("base64", "binascii"):
+                        traits["has_encoding"] = True
+                    elif canon_base == "re":
+                        traits["has_regex"] = True
+                    elif canon_base == "json":
+                        traits["has_json"] = True
+                    elif canon_base in ("random", "secrets"):
+                        traits["has_random"] = True
 
             for ch in ast.iter_child_nodes(cur):
                 inspect(ch, in_loop=in_loop)
@@ -1448,6 +1568,16 @@ class ProgramSummarizer:
             self._add_pattern("file", "Đọc/ghi tệp")
         if all_traits["has_sort_minmax"]:
             self._add_pattern("sort", "Sắp xếp / Tìm cực trị")
+        if all_traits["has_rsa_crypto"]:
+            self._add_pattern("crypto", "Mật mã học / RSA" if all_traits["has_mod_pow"] else "Mật mã học")
+        if all_traits["has_hashing"]:
+            self._add_pattern("hash", "Hàm băm (Hashing)")
+        if all_traits["has_encoding"]:
+            self._add_pattern("encoding", "Mã hóa Base64 / Hex")
+        if all_traits["has_regex"]:
+            self._add_pattern("regex", "Biểu thức chính quy (Regex)")
+        if all_traits["has_json"]:
+            self._add_pattern("json", "Xử lý JSON")
         return all_traits
 
     def _build_principle_paragraph(self, all_traits, main_flow):
@@ -1467,6 +1597,19 @@ class ProgramSummarizer:
                 arch_parts.append("dùng hàm `main()` để điều phối luồng thực thi")
 
         tech_notes = []
+        if all_traits["has_rsa_crypto"]:
+            if all_traits["has_mod_pow"]:
+                tech_notes.append("các phép toán mật mã bất đối xứng (như sinh số nguyên tố, nghịch đảo modulo, chuyển byte sang số nguyên và lũy thừa modulo `pow(m, e, N)` kiểu RSA)")
+            else:
+                tech_notes.append("các hàm xử lý số học/mã hóa mật mã")
+        if all_traits["has_hashing"]:
+            tech_notes.append("hàm băm mật mã (`hashlib`)")
+        if all_traits["has_encoding"]:
+            tech_notes.append("chuyển đổi mã hóa Base64 / Hex")
+        if all_traits["has_regex"]:
+            tech_notes.append("biểu thức chính quy (`re`)")
+        if all_traits["has_json"]:
+            tech_notes.append("phân tích/đóng gói dữ liệu JSON")
         if any(f["is_recursive"] for f in self.function_details):
             tech_notes.append("đệ quy")
         if all_traits["has_for"] or all_traits["has_while"]:
@@ -1491,7 +1634,7 @@ class ProgramSummarizer:
             tech_str = f", áp dụng {join_vn_list(tech_notes)}" if tech_notes else ""
             sentences.append(f"Chương trình được {join_vn_list(arch_parts)}{tech_str}.")
         elif tech_notes:
-            sentences.append(f"Chương trình hoạt động theo kiểu kịch bản tuần tự, sử dụng {join_vn_list(tech_notes)} để xử lý dữ liệu.")
+            sentences.append(f"Chương trình hoạt động theo kiểu kịch bản tuần tự, áp dụng {join_vn_list(tech_notes)} để xử lý dữ liệu.")
         else:
             sentences.append("Chương trình thực thi tuần tự các phép gán và câu lệnh Python cơ bản từ trên xuống dưới.")
 
@@ -1970,7 +2113,19 @@ class StaticAnalyzer(ast.NodeVisitor):
 # =============================================================================
 
 class ExprTranslator:
-    """Chuyển đổi các biểu thức AST sang cụm từ tiếng Việt mượt mà."""
+    """Chuyển đổi các biểu thức AST sang cụm từ tiếng Việt mượt mà (hỗ trợ built-ins & thư viện phổ biến)."""
+
+    def __init__(self, import_map=None, code=""):
+        self.import_map = import_map or {}
+        self.code = code
+
+    def _source_text(self, node):
+        if not self.code:
+            return None
+        try:
+            return ast.get_source_segment(self.code, node)
+        except Exception:
+            return None
 
     def describe(self, node, detailed=True):
         if node is None:
@@ -2031,27 +2186,52 @@ class ExprTranslator:
             return "`None` (giá trị rỗng)" if detailed else "`None`"
         if isinstance(v, bool):
             return f"`{v}` ({'đúng' if v else 'sai'})" if detailed else backtick(str(v))
+        if isinstance(v, bytes):
+            preview = repr(v)
+            if len(preview) > 48:
+                preview = preview[:45] + "...'"
+            return f"chuỗi byte {backtick(preview)}" if detailed else backtick(preview)
         if isinstance(v, str):
             preview = repr(v)
             if len(preview) > 48:
                 preview = preview[:45] + "...'"
             return f"chuỗi {backtick(preview)}" if detailed else backtick(preview)
+        if isinstance(v, int):
+            raw_src = (self._source_text(node) or "").strip()
+            if detailed and raw_src:
+                if re.match(r"^0[xX][0-9a-fA-F_]+$", raw_src):
+                    return f"số hệ thập lục phân {backtick(raw_src)} (giá trị `{v}` trong hệ thập phân)"
+                if re.match(r"^0[bB][01_]+$", raw_src):
+                    return f"số nhị phân {backtick(raw_src)} (giá trị `{v}` trong hệ thập phân)"
+                if re.match(r"^0[oO][0-7_]+$", raw_src):
+                    return f"số hệ bát phân {backtick(raw_src)} (giá trị `{v}` trong hệ thập phân)"
+            return backtick(raw_src) if raw_src and re.match(r"^0[xXbBoO]", raw_src) else backtick(repr(v))
         return backtick(repr(v))
+
+    def _format_binop_operand(self, child, parent_op):
+        """Định dạng toán hạng của phép toán hai ngôi, giữ ngoặc khi cần để tránh tối nghĩa."""
+        txt = self.describe(child, False)
+        if isinstance(child, ast.BinOp):
+            p_prec = BINOP_PRECEDENCE.get(type(parent_op), 5)
+            c_prec = BINOP_PRECEDENCE.get(type(child.op), 5)
+            if c_prec < p_prec:
+                return f"({txt})"
+        return txt
 
     def _binop(self, node, detailed):
         op_type = type(node.op)
         verb, noun, sym = BINOP_VN.get(op_type, ("kết hợp", "phép toán", "?"))
-        left = self.describe(node.left, False)
-        right = self.describe(node.right, False)
+        left = self._format_binop_operand(node.left, node.op)
+        right = self._format_binop_operand(node.right, node.op)
         if detailed:
             if op_type is ast.Add:
                 return f"kết quả phép cộng của {left} và {right}"
             if op_type is ast.Sub:
-                return f"hiệu của {left} trừ {right}"
+                return f"hiệu của {left} và {right}"
             if op_type is ast.Mult:
-                return f"tích của {left} nhân {right}"
+                return f"tích của {left} và {right}"
             if op_type is ast.Div:
-                return f"thương của {left} chia {right}"
+                return f"thương của {left} chia cho {right}"
             if op_type is ast.FloorDiv:
                 return f"phần nguyên của phép chia {left} cho {right}"
             if op_type is ast.Mod:
@@ -2062,147 +2242,413 @@ class ExprTranslator:
         return f"{left} {verb} {right}"
 
     def _unaryop(self, node, detailed):
+        operand_d = self.describe(node.operand, detailed)
+        operand_c = self.describe(node.operand, False)
         if isinstance(node.op, ast.Not):
-            return f"phủ định điều kiện ({self.describe(node.operand, detailed)})" if detailed else f"không phải ({self.describe(node.operand, False)})"
+            return f"phủ định của ({operand_d})" if detailed else f"không phải {operand_c}"
         if isinstance(node.op, ast.USub):
-            if isinstance(node.operand, ast.Constant):
+            if isinstance(node.operand, ast.Constant) and isinstance(node.operand.value, (int, float)):
                 return backtick(f"-{node.operand.value}")
-            return f"số đối (âm) của {self.describe(node.operand, False)}"
+            return f"giá trị âm của {operand_c}"
+        if isinstance(node.op, ast.UAdd):
+            return f"giá trị dương của {operand_c}"
         if isinstance(node.op, ast.Invert):
-            return f"đảo bit của {self.describe(node.operand, False)}"
+            return f"phép đảo bit của {operand_c}"
         return backtick(safe_unparse(node))
 
     def _boolop(self, node, detailed):
-        conj = " và đồng thời " if (isinstance(node.op, ast.And) and detailed) else (" và " if isinstance(node.op, ast.And) else " hoặc ")
+        conj = "và" if isinstance(node.op, ast.And) else "hoặc"
         parts = [self.describe(v, detailed) for v in node.values]
-        return conj.join(parts)
+        if detailed:
+            if isinstance(node.op, ast.And):
+                return f"đồng thời thỏa mãn: {' và '.join(parts)}"
+            return f"thỏa mãn ít nhất một trong các điều kiện: {' hoặc '.join(parts)}"
+        return f" {conj} ".join(parts)
 
     def _compare(self, node, detailed):
-        if len(node.ops) == 1 and isinstance(node.left, ast.BinOp) and isinstance(node.left.op, ast.Mod):
-            dividend = backtick(safe_unparse(node.left.left))
-            divisor = backtick(safe_unparse(node.left.right))
-            right_val = node.comparators[0]
-            op = node.ops[0]
-            if isinstance(right_val, ast.Constant) and right_val.value == 0:
-                if isinstance(op, ast.Eq):
-                    return f"{dividend} chia hết cho {divisor} (số dư bằng `0`)" if detailed else f"{dividend} chia hết cho {divisor}"
-                if isinstance(op, ast.NotEq):
-                    return f"{dividend} không chia hết cho {divisor} (số dư khác `0`)" if detailed else f"{dividend} không chia hết cho {divisor}"
+        # Trường hợp đặc biệt tự nhiên: x % k == 0 (chia hết) hoặc x % k != 0 (không chia hết)
+        if (
+            len(node.ops) == 1
+            and isinstance(node.left, ast.BinOp)
+            and isinstance(node.left.op, ast.Mod)
+            and is_zero_constant(node.comparators[0])
+        ):
+            dividend = self.describe(node.left.left, False)
+            divisor = self.describe(node.left.right, False)
+            if isinstance(node.ops[0], ast.Eq):
+                if detailed:
+                    return f"{dividend} chia hết cho {divisor} (số dư bằng `0`)"
+                return f"{dividend} chia hết cho {divisor}"
+            if isinstance(node.ops[0], ast.NotEq):
+                if detailed:
+                    return f"{dividend} không chia hết cho {divisor} (số dư khác `0`)"
+                return f"{dividend} không chia hết cho {divisor}"
 
+        # Trường hợp kiểm tra is None / is not None
+        if len(node.ops) == 1 and isinstance(node.comparators[0], ast.Constant) and node.comparators[0].value is None:
+            left_s = self.describe(node.left, False)
+            if isinstance(node.ops[0], ast.Is):
+                return f"{left_s} có giá trị rỗng (`None`)" if detailed else f"{left_s} là `None`"
+            if isinstance(node.ops[0], ast.IsNot):
+                return f"{left_s} khác rỗng (không phải `None`)" if detailed else f"{left_s} khác `None`"
+
+        # Hỗ trợ so sánh đơn và so sánh chuỗi (VD: 0 <= x <= 10)
         parts = []
         left_node = node.left
         for op, comp in zip(node.ops, node.comparators):
-            op_vn = CMPOP_VN.get(type(op), safe_unparse(op))
-            l_str = self.describe(left_node, False)
-            r_str = self.describe(comp, False)
-            parts.append(f"{l_str} {op_vn} {r_str}")
+            op_txt = CMPOP_VN.get(type(op), safe_unparse(op))
+            l_txt = self.describe(left_node, False)
+            r_txt = self.describe(comp, False)
+            parts.append(f"{l_txt} {op_txt} {r_txt}")
             left_node = comp
+
         return " và ".join(parts)
 
     def _attribute(self, node, detailed):
-        obj = safe_unparse(node.value)
-        if obj == "self":
-            return f"thuộc tính `{node.attr}` của đối tượng hiện tại (`self`)" if detailed else f"thuộc tính `self.{node.attr}`"
-        return f"thuộc tính `{node.attr}` của `{obj}`" if detailed else backtick(safe_unparse(node))
+        base = safe_unparse(node.value)
+        if base == "self":
+            return f"thuộc tính `{node.attr}` của đối tượng hiện tại (`self.{node.attr}`)" if detailed else f"`self.{node.attr}`"
+        return f"thuộc tính `{node.attr}` của `{base}`" if detailed else backtick(f"{base}.{node.attr}")
 
     def _subscript(self, node, detailed):
         target = backtick(safe_unparse(node.value))
         sl = node.slice
         if isinstance(sl, ast.Slice):
-            lo = safe_unparse(sl.lower) if sl.lower else None
-            hi = safe_unparse(sl.upper) if sl.upper else None
-            st = safe_unparse(sl.step) if sl.step else None
-            if lo is None and hi is None and st == "-1":
-                return f"bản đảo ngược của {target} (`[::-1]`)" if detailed else f"đảo ngược {target}"
-            desc_parts = []
-            if lo is not None:
-                desc_parts.append(f"từ vị trí `{lo}`")
-            if hi is not None:
-                desc_parts.append(f"đến trước vị trí `{hi}`")
-            if st is not None:
-                desc_parts.append(f"với bước nhảy `{st}`")
-            detail = " ".join(desc_parts) if desc_parts else "toàn bộ bản sao"
-            return f"đoạn cắt (slice) của {target} {detail}" if detailed else f"cắt {target} ({detail})"
-        if isinstance(sl, ast.UnaryOp) and isinstance(sl.op, ast.USub) and isinstance(sl.operand, ast.Constant) and sl.operand.value == 1:
-            return f"phần tử cuối cùng của {target}"
-        idx_str = backtick(safe_unparse(sl))
-        return f"phần tử tại vị trí/khóa {idx_str} trong {target}" if detailed else f"phần tử {idx_str} của {target}"
+            lower = safe_unparse(sl.lower) if sl.lower is not None else "đầu"
+            upper = safe_unparse(sl.upper) if sl.upper is not None else "cuối"
+            if sl.step is not None:
+                step_raw = safe_unparse(sl.step)
+                if step_raw == "-1" and sl.lower is None and sl.upper is None:
+                    return f"bản sao đảo ngược của {target} (`{safe_unparse(node)}`)" if detailed else f"đảo ngược {target}"
+                return f"đoạn cắt (slice) của {target} từ `{lower}` đến `{upper}` với bước nhảy `{step_raw}`" if detailed else f"cắt {target}[{lower}:{upper}:{step_raw}]"
+            return f"đoạn cắt (slice) của {target} từ `{lower}` đến `{upper}`" if detailed else f"cắt {target}[{lower}:{upper}]"
+        idx_s = backtick(safe_unparse(sl))
+        return f"phần tử tại vị trí/khóa {idx_s} của {target}" if detailed else f"{target}[{safe_unparse(sl)}]"
 
     def _list(self, node, detailed):
+        if not node.elts:
+            return "một danh sách rỗng (`[]`)" if detailed else "danh sách rỗng `[]`"
         n = len(node.elts)
-        if n == 0:
-            return "một danh sách (list) rỗng `[]`" if detailed else "list rỗng `[]`"
         if n <= 4:
-            items = ", ".join(backtick(safe_unparse(e)) for e in node.elts)
-            return f"danh sách (list) gồm {n} phần tử: {items}" if detailed else f"list [{items}]"
-        return f"danh sách (list) gồm {n} phần tử"
+            items = ", ".join(self.describe(e, False) for e in node.elts)
+            return f"danh sách (list) gồm {n} phần tử: {items}" if detailed else f"danh sách `[{', '.join(safe_unparse(e) for e in node.elts)}]`"
+        return f"danh sách (list) gồm {n} phần tử (`{safe_unparse(node)[:42]}...`)" if len(safe_unparse(node)) > 45 else f"danh sách (list) gồm {n} phần tử (`{safe_unparse(node)}`)"
 
     def _tuple(self, node, detailed):
+        if not node.elts:
+            return "một bộ giá trị bất biến rỗng (`()`)" if detailed else "tuple rỗng `()`"
         n = len(node.elts)
-        if n == 0:
-            return "một bộ giá trị (tuple) rỗng `()`"
-        items = ", ".join(backtick(safe_unparse(e)) for e in node.elts[:4])
-        suffix = "..." if n > 4 else ""
-        return f"bộ giá trị (tuple) gồm {n} phần tử ({items}{suffix})" if detailed else f"tuple ({items}{suffix})"
+        if n <= 4:
+            items = ", ".join(self.describe(e, False) for e in node.elts)
+            return f"bộ giá trị bất biến (tuple) gồm {n} phần tử: {items}" if detailed else f"tuple `({', '.join(safe_unparse(e) for e in node.elts)})`"
+        return f"bộ giá trị (tuple) gồm {n} phần tử"
 
     def _set(self, node, detailed):
         n = len(node.elts)
-        return f"tập hợp (set) không trùng lặp gồm {n} phần tử" if detailed else f"set gồm {n} phần tử"
+        if n <= 4:
+            items = ", ".join(self.describe(e, False) for e in node.elts)
+            return f"tập hợp không trùng lặp (set) gồm {n} phần tử: {items}" if detailed else f"tập hợp `{{{', '.join(safe_unparse(e) for e in node.elts)}}}`"
+        return f"tập hợp (set) gồm {n} phần tử"
 
     def _dict(self, node, detailed):
+        if not node.keys:
+            return "một từ điển rỗng (`{}`)" if detailed else "từ điển rỗng `{}`"
         n = len(node.keys)
-        if n == 0:
-            return "một từ điển (dict) rỗng `{}`" if detailed else "dict rỗng `{}`"
-        return f"từ điển (dict) gồm {n} cặp khóa–giá trị" if detailed else f"dict gồm {n} cặp khóa-giá trị"
+        if n <= 3:
+            pairs = []
+            for k, v in zip(node.keys, node.values):
+                if k is None:
+                    pairs.append(f"giải nén `**{safe_unparse(v)}`")
+                else:
+                    pairs.append(f"{backtick(safe_unparse(k))}: {self.describe(v, False)}")
+            return f"từ điển (dict) gồm {n} cặp khóa-giá trị ({', '.join(pairs)})" if detailed else f"từ điển gồm {n} mục"
+        return f"từ điển (dict) gồm {n} cặp khóa-giá trị"
 
     def _fstring(self, node, detailed):
         exprs = [backtick(safe_unparse(v.value)) for v in node.values if isinstance(v, ast.FormattedValue)]
-        if not exprs:
-            return f"chuỗi định dạng {backtick(safe_unparse(node))}"
-        if detailed:
-            return f"chuỗi định dạng (f-string) chèn trực tiếp giá trị của {join_vn_list(exprs)} vào văn bản"
-        return f"f-string chèn {join_vn_list(exprs)}"
+        raw_preview = safe_unparse(node)
+        if len(raw_preview) > 54:
+            raw_preview = raw_preview[:51] + "...\""
+        if exprs:
+            if detailed:
+                return f"chuỗi định dạng (f-string) {backtick(raw_preview)} có chèn trực tiếp giá trị của {join_vn_list(exprs)}"
+            return f"chuỗi f-string chèn {join_vn_list(exprs)}"
+        return f"chuỗi định dạng (f-string) {backtick(raw_preview)}"
 
-    def _listcomp(self, node, detailed, kind_vn):
-        elt_s = backtick(safe_unparse(node.elt))
-        gen = node.generators[0]
-        target_s = backtick(safe_unparse(gen.target))
-        iter_s = self.describe(gen.iter, False)
-        cond_text = ""
-        if gen.ifs:
-            conds = " và ".join(self.describe(c, False) for c in gen.ifs)
-            cond_text = f" với điều kiện lọc là {conds}"
+    def _listcomp(self, node, detailed, kind_label="danh sách (list)"):
+        elt_desc = self.describe(node.elt, False)
+        gen_parts = []
+        for gen in node.generators:
+            t_s = backtick(safe_unparse(gen.target))
+            it_s = self.describe(gen.iter, False)
+            part = f"duyệt từng {t_s} trong {it_s}"
+            if gen.ifs:
+                conds = " và ".join(self.describe(c, False) for c in gen.ifs)
+                part += f" (chỉ giữ lại khi {conds})"
+            gen_parts.append(part)
         if detailed:
-            return f"{kind_vn} được tạo nhanh (comprehension) bằng cách lấy {elt_s} cho mỗi {target_s} duyệt qua {iter_s}{cond_text}"
-        return f"tạo nhanh {kind_vn} từ {elt_s} theo {target_s} trong {iter_s}{cond_text}"
+            return f"{kind_label} được tạo nhanh (comprehension) gồm các phần tử {elt_desc} bằng cách {', '.join(gen_parts)}"
+        return f"{kind_label} gồm {elt_desc} khi {', '.join(gen_parts)}"
 
     def _dictcomp(self, node, detailed):
-        k_s = backtick(safe_unparse(node.key))
-        v_s = backtick(safe_unparse(node.value))
-        gen = node.generators[0]
-        target_s = backtick(safe_unparse(gen.target))
-        iter_s = self.describe(gen.iter, False)
-        cond_text = ""
-        if gen.ifs:
-            conds = " và ".join(self.describe(c, False) for c in gen.ifs)
-            cond_text = f" khi {conds}"
-        return f"từ điển (dict comprehension) ánh xạ {k_s} -> {v_s} cho mỗi {target_s} trong {iter_s}{cond_text}"
+        k_s = self.describe(node.key, False)
+        v_s = self.describe(node.value, False)
+        gen_parts = []
+        for gen in node.generators:
+            t_s = backtick(safe_unparse(gen.target))
+            it_s = self.describe(gen.iter, False)
+            part = f"duyệt {t_s} trong {it_s}"
+            if gen.ifs:
+                conds = " và ".join(self.describe(c, False) for c in gen.ifs)
+                part += f" (khi {conds})"
+            gen_parts.append(part)
+        if detailed:
+            return f"từ điển được tạo nhanh (dict comprehension) với cặp khóa {k_s} : giá trị {v_s} bằng cách {', '.join(gen_parts)}"
+        return f"từ điển {k_s}:{v_s} khi {', '.join(gen_parts)}"
 
     def _lambda(self, node, detailed):
-        args = [a.arg for a in node.args.args]
-        arg_str = ", ".join(backtick(a) for a in args) if args else "không tham số"
-        body_str = backtick(safe_unparse(node.body))
+        params = [a.arg for a in node.args.posonlyargs + node.args.args + node.args.kwonlyargs]
+        if node.args.vararg:
+            params.append(f"*{node.args.vararg.arg}")
+        if node.args.kwarg:
+            params.append(f"**{node.args.kwarg.arg}")
+        p_txt = f"nhận {', '.join(backtick(p) for p in params)}" if params else "không tham số"
+        body_desc = self.describe(node.body, False)
         if detailed:
-            return f"hàm ẩn danh (`lambda`) nhận {arg_str} và trả về trực tiếp {body_str}"
-        return f"hàm lambda({arg_str}) -> {body_str}"
+            return f"hàm ẩn danh (`lambda`) {p_txt} và trả về {body_desc}"
+        return f"hàm `lambda` ({', '.join(params)}) -> {body_desc}"
 
     def _ifexp(self, node, detailed):
         cond = self.describe(node.test, False)
-        yes_v = backtick(safe_unparse(node.body))
-        no_v = backtick(safe_unparse(node.orelse))
+        yes_v = self.describe(node.body, False)
+        no_v = self.describe(node.orelse, False)
         if detailed:
             return f"biểu thức điều kiện 1 dòng: lấy {yes_v} nếu {cond}, ngược lại lấy {no_v}"
         return f"{yes_v} nếu {cond}, ngược lại {no_v}"
+
+    def _describe_known_library_call(self, canonical_name, short_name, args_desc, args_raw, node, detailed):
+        """
+        Từ điển dịch nghĩa tiếng Việt cho các hàm thuộc thư viện chuẩn & hệ sinh thái phổ biến
+        (Crypto.Util.number / PyCryptodome, gmpy2, hashlib, base64, math, random, secrets, json, re, os, itertools...).
+        """
+        a0 = args_desc[0] if len(args_desc) >= 1 else ""
+        a1 = args_desc[1] if len(args_desc) >= 2 else ""
+        a2 = args_desc[2] if len(args_desc) >= 3 else ""
+        r0 = args_raw[0] if len(args_raw) >= 1 else ""
+        r1 = args_raw[1] if len(args_raw) >= 2 else ""
+        r2 = args_raw[2] if len(args_raw) >= 3 else ""
+
+        mod_prefix = canonical_name.rsplit(".", 1)[0] if "." in canonical_name else ""
+
+        # ---- 1. MẬT MÃ HỌC: Crypto.Util.number / Cryptodome / gmpy2 / Crypto.Util.Padding ----
+        if short_name == "bytes_to_long":
+            if detailed:
+                return f"kết quả chuyển {a0} (dạng byte) thành một số nguyên lớn (`int`) theo chuẩn big-endian (hàm `bytes_to_long`)" if a0 else "chuyển chuỗi byte thành số nguyên lớn (`bytes_to_long`)"
+            return f"chuyển chuỗi byte {r0} thành số nguyên lớn (`bytes_to_long`)" if r0 else "chuyển byte thành số nguyên lớn (`bytes_to_long`)"
+
+        if short_name == "long_to_bytes":
+            if detailed:
+                return f"kết quả chuyển số nguyên lớn {a0} ngược lại thành chuỗi byte (`bytes`) (hàm `long_to_bytes`)" if a0 else "chuyển số nguyên lớn thành chuỗi byte (`long_to_bytes`)"
+            return f"chuyển số nguyên {r0} thành chuỗi byte (`long_to_bytes`)" if r0 else "chuyển số nguyên thành byte (`long_to_bytes`)"
+
+        if short_name == "getPrime":
+            if detailed:
+                return f"một số nguyên tố ngẫu nhiên có độ dài {r0} bit được sinh bởi hàm `getPrime()`" if r0 else "sinh một số nguyên tố ngẫu nhiên (`getPrime`)"
+            return f"sinh số nguyên tố ngẫu nhiên {r0} bit (`getPrime`)" if r0 else "sinh số nguyên tố ngẫu nhiên (`getPrime`)"
+
+        if short_name == "getStrongPrime":
+            if detailed:
+                return f"một số nguyên tố mạnh (an toàn cho RSA) có độ dài {r0} bit được sinh bởi hàm `getStrongPrime()`" if r0 else "sinh số nguyên tố mạnh (`getStrongPrime`)"
+            return f"sinh số nguyên tố mạnh {r0} bit (`getStrongPrime`)" if r0 else "sinh số nguyên tố mạnh (`getStrongPrime`)"
+
+        if short_name in ("inverse", "invert") and (len(args_raw) >= 2 or mod_prefix in ("Crypto.Util.number", "Cryptodome.Util.number", "gmpy2", "")):
+            if len(args_raw) >= 2:
+                if detailed:
+                    return f"nghịch đảo modulo của {r0} theo modulo {r1} — tìm số `d` sao cho `({safe_unparse(node.args[0])} * d) % {safe_unparse(node.args[1])} == 1` (hàm `{short_name}`)"
+                return f"nghịch đảo modulo của {r0} mod {r1} (`{short_name}`)"
+            return f"tính nghịch đảo modulo (`{short_name}`)"
+
+        if short_name in ("GCD", "gcd"):
+            if len(args_raw) >= 2:
+                all_r = join_vn_list(args_raw)
+                return f"ước chung lớn nhất (ƯCLN) của {all_r} (hàm `{short_name}`)" if detailed else f"ƯCLN của {all_r} (`{short_name}`)"
+            return f"tìm ước chung lớn nhất (`{short_name}`)"
+
+        if short_name == "lcm" and len(args_raw) >= 2:
+            all_r = join_vn_list(args_raw)
+            return f"bội chung nhỏ nhất (BCNN) của {all_r} (hàm `lcm`)" if detailed else f"BCNN của {all_r} (`lcm`)"
+
+        if short_name == "isPrime" and r0:
+            return f"kiểm tra {r0} có phải là số nguyên tố hay không (hàm `isPrime`)"
+
+        if short_name == "getRandomNBitInteger" and r0:
+            return f"số nguyên ngẫu nhiên có đúng độ dài {r0} bit (hàm `getRandomNBitInteger`)"
+
+        if short_name == "getRandomInteger" and r0:
+            return f"số nguyên ngẫu nhiên tối đa {r0} bit (hàm `getRandomInteger`)"
+
+        if short_name == "getRandomRange" and len(args_raw) >= 2:
+            return f"số nguyên ngẫu nhiên nằm trong khoảng từ {r0} đến trước {r1} (hàm `getRandomRange`)"
+
+        if short_name == "get_random_bytes" and r0:
+            return f"chuỗi {r0} byte ngẫu nhiên an toàn mật mã (hàm `get_random_bytes`)"
+
+        if short_name == "pad" and len(args_raw) >= 2:
+            return f"dữ liệu {r0} sau khi thêm lớp đệm (padding PKCS#7) vừa khít bội số {r1} byte (hàm `pad`)" if detailed else f"thêm padding {r1} byte cho {r0}"
+
+        if short_name == "unpad" and len(args_raw) >= 2:
+            return f"dữ liệu {r0} sau khi gỡ bỏ lớp đệm (padding) theo kích thước khối {r1} byte (hàm `unpad`)" if detailed else f"gỡ padding {r1} byte khỏi {r0}"
+
+        if short_name == "iroot" and len(args_raw) >= 2:
+            return f"cặp `(căn_nguyên, là_chính_phương)` của căn bậc {r1} của số nguyên {r0} (hàm `iroot`)" if detailed else f"khai căn nguyên bậc {r1} của {r0} (`iroot`)"
+
+        if short_name == "next_prime" and r0:
+            return f"số nguyên tố kế tiếp lớn hơn {r0} (hàm `next_prime`)"
+
+        if canonical_name in ("Crypto.Util.number.size", "Cryptodome.Util.number.size") and r0:
+            return f"số bit cần dùng để biểu diễn số nguyên {r0} (hàm `size`)"
+
+        # ---- 2. HÀM BĂM (hashlib) & MÃ HÓA (base64 / binascii) & SECRETS ----
+        hash_labels = {
+            "md5": "MD5", "sha1": "SHA-1", "sha224": "SHA-224",
+            "sha256": "SHA-256", "sha384": "SHA-384", "sha512": "SHA-512", "sha3_256": "SHA3-256",
+        }
+        if short_name in hash_labels:
+            hname = hash_labels[short_name]
+            return f"đối tượng băm mật mã {hname} tính từ {a0}" if a0 else f"tạo đối tượng băm mật mã {hname}"
+
+        if short_name == "b64encode" and a0:
+            return f"kết quả mã hóa {a0} sang định dạng Base64 (hàm `b64encode`)"
+        if short_name == "b64decode" and a0:
+            return f"kết quả giải mã chuỗi Base64 {a0} về dữ liệu byte gốc (hàm `b64decode`)"
+        if short_name == "urlsafe_b64encode" and a0:
+            return f"kết quả mã hóa {a0} sang Base64 an toàn cho URL"
+        if short_name == "urlsafe_b64decode" and a0:
+            return f"kết quả giải mã Base64 an toàn cho URL từ {a0}"
+        if short_name in ("b16encode", "hexlify") and a0:
+            return f"kết quả chuyển dữ liệu byte {a0} sang chuỗi hệ thập lục phân (hex)"
+        if short_name in ("b16decode", "unhexlify") and a0:
+            return f"kết quả chuyển chuỗi hệ thập lục phân (hex) {a0} ngược lại thành dữ liệu byte"
+        if short_name == "token_bytes":
+            return f"chuỗi {r0} byte ngẫu nhiên an toàn mật mã (`secrets.token_bytes`)" if r0 else "sinh chuỗi byte ngẫu nhiên an toàn mật mã"
+        if short_name == "token_hex":
+            return f"chuỗi hex ngẫu nhiên an toàn mật mã gồm {r0} byte (`secrets.token_hex`)" if r0 else "sinh chuỗi hex ngẫu nhiên an toàn mật mã"
+        if short_name == "randbelow" and r0:
+            return f"số nguyên ngẫu nhiên an toàn mật mã trong khoảng `0` đến `{safe_unparse(node.args[0])} - 1`"
+
+        # ---- 3. TOÁN HỌC (math) ----
+        if short_name == "sqrt" and r0:
+            return f"căn bậc hai của {r0} (hàm `sqrt`)"
+        if short_name == "isqrt" and r0:
+            return f"phần nguyên của căn bậc hai của {r0} (hàm `isqrt`)"
+        if short_name == "factorial" and r0:
+            return f"giai thừa của {r0} (`{safe_unparse(node.args[0])}!`)"
+        if short_name == "comb" and len(args_raw) >= 2:
+            return f"số tổ hợp chập {r1} của {r0} phần tử (`C({safe_unparse(node.args[0])}, {safe_unparse(node.args[1])})`)"
+        if short_name == "perm" and r0:
+            return f"số chỉnh hợp chập {r1} của {r0} phần tử" if r1 else f"số hoán vị của {r0} phần tử"
+        if short_name == "floor" and r0:
+            return f"kết quả làm tròn xuống số nguyên gần nhất của {r0} (hàm `floor`)"
+        if short_name == "ceil" and r0:
+            return f"kết quả làm tròn lên số nguyên gần nhất của {r0} (hàm `ceil`)"
+        if short_name == "log" and r0:
+            return f"lôgarit cơ số {r1} của {r0}" if r1 else f"lôgarit tự nhiên (`ln`) của {r0}"
+        if short_name == "log2" and r0:
+            return f"lôgarit cơ số 2 của {r0}"
+        if short_name == "log10" and r0:
+            return f"lôgarit cơ số 10 của {r0}"
+        if short_name == "exp" and r0:
+            return f"giá trị hàm mũ `e^{safe_unparse(node.args[0])}`"
+        if short_name in ("sin", "cos", "tan") and r0:
+            return f"giá trị lượng giác `{short_name}({safe_unparse(node.args[0])})` (tính theo radian)"
+        if short_name == "prod" and r0:
+            return f"tích tất cả các phần tử trong {r0} (hàm `math.prod`)"
+
+        # ---- 4. NGẪU NHIÊN (random) ----
+        if short_name == "randint" and len(args_raw) >= 2:
+            return f"số nguyên ngẫu nhiên nằm trong đoạn từ {r0} đến {r1} (bao gồm cả hai đầu)" if detailed else f"số nguyên ngẫu nhiên từ {r0} đến {r1}"
+        if short_name == "randrange" and r0:
+            return f"số nguyên ngẫu nhiên chọn từ dãy `range({', '.join(safe_unparse(a) for a in node.args)})`"
+        if canonical_name == "random.random":
+            return "số thực ngẫu nhiên nằm trong khoảng `[0.0, 1.0)`"
+        if short_name == "uniform" and len(args_raw) >= 2:
+            return f"số thực ngẫu nhiên trong khoảng từ {r0} đến {r1}"
+        if short_name == "choice" and r0:
+            return f"một phần tử được chọn ngẫu nhiên từ {r0}"
+        if short_name == "sample" and len(args_raw) >= 2:
+            return f"danh sách gồm {r1} phần tử không trùng lặp lấy ngẫu nhiên từ {r0}"
+        if short_name == "shuffle" and r0:
+            return f"xáo trộn ngẫu nhiên thứ tự các phần tử bên trong {r0}"
+        if short_name == "seed":
+            return f"thiết lập hạt giống ngẫu nhiên (seed) là {r0} để kết quả lặp lại giống nhau" if r0 else "khởi tạo hạt giống bộ sinh số ngẫu nhiên"
+
+        # ---- 5. JSON / REGEX / OS / TIME / COLLECTIONS / ITERTOOLS / STRUCT ----
+        if canonical_name in ("json.loads", "loads") and mod_prefix in ("json", "") and r0:
+            return f"dữ liệu Python (dict/list) được phân tích từ chuỗi JSON {r0}"
+        if canonical_name in ("json.dumps", "dumps") and mod_prefix in ("json", "") and r0:
+            return f"chuỗi định dạng JSON được chuyển đổi từ đối tượng {r0}"
+        if canonical_name == "json.load" and r0:
+            return f"dữ liệu Python đọc từ tệp JSON {r0}"
+        if canonical_name == "json.dump" and len(args_raw) >= 2:
+            return f"ghi đối tượng {r0} dưới dạng JSON vào tệp {r1}"
+
+        if mod_prefix == "re":
+            if short_name == "findall" and len(args_raw) >= 2:
+                return f"danh sách tất cả các đoạn khớp với mẫu Regex {r0} trong {r1}"
+            if short_name == "search" and len(args_raw) >= 2:
+                return f"kết quả tìm kiếm vị trí đầu tiên khớp mẫu Regex {r0} trong {r1}"
+            if short_name == "match" and len(args_raw) >= 2:
+                return f"kết quả kiểm tra phần đầu chuỗi {r1} có khớp mẫu Regex {r0} hay không"
+            if short_name == "sub" and len(args_raw) >= 3:
+                return f"chuỗi mới sau khi thay thế các đoạn khớp Regex {r0} bằng {r1} trong {r2}"
+            if short_name == "compile" and r0:
+                return f"biên dịch sẵn mẫu biểu thức chính quy {r0} để tái sử dụng nhanh"
+
+        if short_name == "sleep" and r0:
+            return f"tạm dừng thực thi chương trình trong {r0} giây"
+        if canonical_name == "time.time":
+            return "mốc thời gian hiện tại tính bằng giây (Unix timestamp)"
+        if canonical_name == "time.perf_counter":
+            return "mốc đồng hồ độ chính xác cao dùng để đo thời gian chạy"
+        if canonical_name in ("os.urandom", "urandom") and r0:
+            return f"chuỗi {r0} byte ngẫu nhiên lấy từ hệ điều hành (an toàn mật mã)"
+        if canonical_name == "os.path.join" and args_raw:
+            return f"đường dẫn tệp/thư mục được ghép chuẩn hệ điều hành từ {join_vn_list(args_raw)}"
+        if canonical_name == "os.path.exists" and r0:
+            return f"kiểm tra đường dẫn {r0} có tồn tại trên máy hay không"
+        if canonical_name == "os.listdir":
+            return f"danh sách tên các tệp và thư mục con trong {r0}" if r0 else "danh sách tên tệp/thư mục ở thư mục hiện tại"
+        if canonical_name == "os.getenv" and r0:
+            return f"giá trị biến môi trường {r0}"
+        if canonical_name == "sys.exit":
+            return f"kết thúc chương trình ngay lập tức với mã thoát {r0}" if r0 else "kết thúc chương trình ngay lập tức (`sys.exit`)"
+
+        if short_name == "Counter":
+            return f"bộ đếm tần suất xuất hiện của từng phần tử trong {r0} (`Counter`)" if r0 else "tạo bộ đếm tần suất (`Counter`)"
+        if short_name == "defaultdict":
+            return f"từ điển có giá trị mặc định khởi tạo bởi {r0} khi truy cập khóa mới (`defaultdict`)" if r0 else "tạo từ điển `defaultdict`"
+        if short_name == "deque":
+            return f"hàng đợi hai đầu (`deque`) khởi tạo từ {r0}" if r0 else "tạo hàng đợi hai đầu rỗng (`deque`)"
+        if short_name == "combinations" and len(args_raw) >= 2:
+            return f"tất cả các tổ hợp chọn {r1} phần tử từ {r0}"
+        if short_name == "permutations" and r0:
+            return f"tất cả các chỉnh hợp độ dài {r1} của {r0}" if r1 else f"tất cả các hoán vị của {r0}"
+        if short_name == "product" and args_raw:
+            return f"tích Đề-các (mọi bộ ghép có thể) từ {join_vn_list(args_raw)}"
+        if short_name == "reduce" and len(args_raw) >= 2:
+            return f"gộp dồn lần lượt các phần tử của {r1} bằng hàm {r0} (`functools.reduce`)"
+        if short_name == "heappush" and len(args_raw) >= 2:
+            return f"đẩy phần tử {r1} vào hàng đợi ưu tiên (heap) {r0}"
+        if short_name == "heappop" and r0:
+            return f"lấy ra và xóa phần tử nhỏ nhất khỏi hàng đợi ưu tiên (heap) {r0}"
+        if short_name == "heapify" and r0:
+            return f"chuyển trực tiếp danh sách {r0} thành cấu trúc min-heap"
+        if short_name == "pack" and mod_prefix == "struct" and len(args_raw) >= 2:
+            return f"đóng gói các giá trị ({', '.join(args_raw[1:])}) thành chuỗi byte theo định dạng {r0}"
+        if short_name == "unpack" and mod_prefix == "struct" and len(args_raw) >= 2:
+            return f"giải nén chuỗi byte {r1} thành các giá trị Python theo định dạng {r0}"
+
+        return None
 
     def _call(self, node, detailed):
         if isinstance(node.func, ast.Attribute):
@@ -2212,6 +2658,25 @@ class ExprTranslator:
             args = [self.describe(a, False) for a in node.args]
             args_raw = [backtick(safe_unparse(a)) for a in node.args]
 
+            # 1. Thử phân giải gọi hàm qua module/class đã import (VD: math.sqrt, hashlib.sha256, AES.new, os.path.join)
+            root_parts = obj_raw.split(".")
+            resolved_root = self.import_map.get(root_parts[0], root_parts[0])
+            canonical_attr = ".".join([resolved_root] + root_parts[1:] + [method])
+
+            if canonical_attr in ("AES.new", "Crypto.Cipher.AES.new", "Cryptodome.Cipher.AES.new"):
+                return f"khởi tạo bộ mã hóa đối xứng AES với khóa và chế độ ({', '.join(args_raw)})"
+            if canonical_attr in ("RSA.generate", "Crypto.PublicKey.RSA.generate") and args_raw:
+                return f"sinh cặp khóa RSA mới có độ dài {args_raw[0]} bit"
+            if canonical_attr in ("RSA.import_key", "Crypto.PublicKey.RSA.import_key") and args_raw:
+                return f"nạp khóa RSA từ dữ liệu {args_raw[0]}"
+            if method == "now" and resolved_root.endswith("datetime"):
+                return "lấy ngày giờ hiện tại của hệ thống (`datetime.now()`)"
+
+            known_mod_desc = self._describe_known_library_call(canonical_attr, method, args, args_raw, node, detailed)
+            if known_mod_desc and (root_parts[0] in self.import_map or root_parts[0] in ("math", "random", "json", "re", "os", "sys", "time", "datetime", "hashlib", "base64", "binascii", "secrets", "struct", "heapq", "itertools", "functools", "collections", "gmpy2")):
+                return known_mod_desc
+
+            # 2. Các phương thức phổ biến của chuỗi, danh sách, từ điển, bytes, số nguyên, tệp, mật mã
             if method == "append" and args:
                 return f"thêm phần tử {args[0]} vào cuối danh sách {obj_bt}"
             if method == "extend" and args:
@@ -2224,6 +2689,14 @@ class ExprTranslator:
                 return f"tìm và xóa giá trị {args[0]} đầu tiên trong {obj_bt}"
             if method == "clear":
                 return f"xóa sạch toàn bộ phần tử trong {obj_bt}"
+            if method == "copy":
+                return f"tạo một bản sao độc lập (shallow copy) của {obj_bt}"
+            if method == "count" and args:
+                return f"đếm số lần xuất hiện của {args[0]} trong {obj_bt}"
+            if method == "index" and args:
+                return f"tìm vị trí đầu tiên của {args[0]} trong {obj_bt}"
+            if method == "find" and args:
+                return f"tìm vị trí xuất hiện đầu tiên của {args[0]} trong chuỗi {obj_bt} (trả về `-1` nếu không thấy)"
             if method == "sort":
                 rev = any(kw.arg == "reverse" and isinstance(kw.value, ast.Constant) and kw.value.value is True for kw in node.keywords)
                 order = "giảm dần" if rev else "tăng dần"
@@ -2232,11 +2705,15 @@ class ExprTranslator:
                 return f"đảo ngược thứ tự các phần tử của {obj_bt}"
             if method == "split":
                 sep = f" theo ký tự phân tách {args_raw[0]}" if args_raw else " theo khoảng trắng"
-                return f"tách chuỗi {obj_bt} thành danh sách các từ{sep}"
+                return f"tách chuỗi {obj_bt} thành danh sách các phần tử{sep}"
             if method == "join" and args:
                 return f"ghép các phần tử trong {args[0]} thành một chuỗi, ngăn cách bởi {obj_bt}"
             if method == "strip":
-                return f"loại bỏ khoảng trắng (hoặc ký tự dư) ở hai đầu chuỗi {obj_bt}"
+                return f"loại bỏ khoảng trắng (hoặc ký tự dư {args_raw[0]}) ở hai đầu chuỗi {obj_bt}" if args_raw else f"loại bỏ khoảng trắng ở hai đầu chuỗi {obj_bt}"
+            if method == "lstrip":
+                return f"loại bỏ khoảng trắng/ký tự dư ở đầu bên trái chuỗi {obj_bt}"
+            if method == "rstrip":
+                return f"loại bỏ khoảng trắng/ký tự dư ở cuối bên phải chuỗi {obj_bt}"
             if method == "replace" and len(args_raw) >= 2:
                 return f"thay thế {args_raw[0]} bằng {args_raw[1]} trong chuỗi {obj_bt}"
             if method == "lower":
@@ -2245,13 +2722,49 @@ class ExprTranslator:
                 return f"chuyển toàn bộ chuỗi {obj_bt} thành chữ IN HOA"
             if method == "title":
                 return f"viết hoa chữ cái đầu mỗi từ trong chuỗi {obj_bt}"
+            if method == "zfill" and args_raw:
+                return f"thêm các số `0` vào đầu chuỗi {obj_bt} cho đủ độ dài {args_raw[0]} ký tự"
             if method == "startswith" and args_raw:
                 return f"kiểm tra chuỗi {obj_bt} có bắt đầu bằng {args_raw[0]} hay không"
             if method == "endswith" and args_raw:
                 return f"kiểm tra chuỗi {obj_bt} có kết thúc bằng {args_raw[0]} hay không"
+            if method == "isdigit":
+                return f"kiểm tra chuỗi {obj_bt} có chỉ gồm các chữ số hay không"
+            if method == "isalpha":
+                return f"kiểm tra chuỗi {obj_bt} có chỉ gồm các chữ cái hay không"
+            if method == "isalnum":
+                return f"kiểm tra chuỗi {obj_bt} có chỉ gồm chữ cái và chữ số hay không"
+            if method == "format":
+                return f"điền giá trị ({', '.join(args_raw)}) vào các vị trí giữ chỗ trong chuỗi mẫu {obj_bt}" if args_raw else f"định dạng chuỗi {obj_bt}"
+            if method == "encode":
+                enc = args_raw[0] if args_raw else "`utf-8`"
+                return f"mã hóa chuỗi văn bản {obj_bt} thành chuỗi byte (`bytes`) theo bảng mã {enc}"
+            if method == "decode":
+                enc = args_raw[0] if args_raw else "`utf-8`"
+                return f"giải mã chuỗi byte {obj_bt} thành chuỗi văn bản (`str`) theo bảng mã {enc}"
+            if method == "hex":
+                return f"chuyển dữ liệu byte {obj_bt} thành chuỗi hệ thập lục phân (hex)"
+            if method == "fromhex" and args_raw:
+                return f"chuyển chuỗi hệ thập lục phân (hex) {args_raw[0]} thành chuỗi byte (`bytes`)"
+            if method == "to_bytes" and args_raw:
+                return f"chuyển số nguyên {obj_bt} thành chuỗi byte độ dài {args_raw[0]} byte"
+            if method == "from_bytes" and args_raw:
+                return f"chuyển chuỗi byte {args_raw[0]} thành số nguyên (`int`)"
+            if method == "bit_length":
+                return f"số bit nhị phân cần dùng để biểu diễn số nguyên {obj_bt}"
+            if method == "hexdigest":
+                return f"lấy chuỗi kết quả băm ở dạng hệ thập lục phân (hex) của {obj_bt}"
+            if method == "digest":
+                return f"lấy kết quả băm ở dạng chuỗi byte thô của {obj_bt}"
+            if method == "encrypt" and args:
+                return f"mã hóa dữ liệu {args[0]} bằng bộ mã hóa {obj_bt}"
+            if method == "decrypt" and args:
+                return f"giải mã dữ liệu {args[0]} bằng bộ mã hóa {obj_bt}"
             if method == "get" and args_raw:
                 default_part = f" (mặc định {args_raw[1]} nếu không tồn tại)" if len(args_raw) >= 2 else ""
                 return f"lấy giá trị theo khóa {args_raw[0]} từ từ điển {obj_bt}{default_part}"
+            if method == "setdefault" and args_raw:
+                return f"lấy giá trị khóa {args_raw[0]} trong {obj_bt} (hoặc gán mặc định {args_raw[1] if len(args_raw) >= 2 else '`None`'} nếu chưa có)"
             if method == "keys":
                 return f"lấy danh sách các khóa (keys) của từ điển {obj_bt}"
             if method == "values":
@@ -2263,7 +2776,9 @@ class ExprTranslator:
             if method == "add" and args:
                 return f"thêm phần tử {args[0]} vào tập hợp {obj_bt}"
             if method == "read":
-                return f"đọc toàn bộ nội dung từ tệp {obj_bt}"
+                return f"đọc nội dung từ tệp/luồng {obj_bt}"
+            if method == "readline":
+                return f"đọc một dòng tiếp theo từ tệp/luồng {obj_bt}"
             if method == "readlines":
                 return f"đọc toàn bộ các dòng của tệp {obj_bt} thành danh sách"
             if method == "write" and args:
@@ -2278,7 +2793,10 @@ class ExprTranslator:
             fname = node.func.id
             args_desc = [self.describe(a, False) for a in node.args]
             args_raw = [backtick(safe_unparse(a)) for a in node.args]
+            canonical = self.import_map.get(fname, fname)
+            short_canon = canonical.split(".")[-1]
 
+            # 1. Các hàm tích hợp sẵn của Python (Built-ins) — ĐẦY ĐỦ
             if fname == "print":
                 if not node.args:
                     return "in ra một dòng trống lên màn hình"
@@ -2292,7 +2810,17 @@ class ExprTranslator:
                 return f"độ dài (số lượng phần tử) của {args_raw[0]}"
             if fname == "range":
                 return self.describe_range(node, detailed)
+            if fname == "pow" and len(args_raw) >= 2:
+                if len(args_raw) >= 3:
+                    if detailed:
+                        return f"kết quả lũy thừa modulo `{safe_unparse(node.args[0])}^{safe_unparse(node.args[1])} mod {safe_unparse(node.args[2])}` — tính {args_raw[0]} mũ {args_raw[1]} rồi chia lấy dư cho {args_raw[2]} (hàm `pow`)"
+                    return f"{args_raw[0]} mũ {args_raw[1]} mod {args_raw[2]} (`pow`)"
+                return f"kết quả {args_raw[0]} lũy thừa {args_raw[1]} (hàm `pow`)" if detailed else f"{args_raw[0]} mũ {args_raw[1]}"
+            if fname == "divmod" and len(args_raw) >= 2:
+                return f"bộ `(thương nguyên, số dư)` khi chia {args_raw[0]} cho {args_raw[1]} (hàm `divmod`)"
             if fname == "int" and args_raw:
+                if len(args_raw) >= 2:
+                    return f"chuyển chuỗi {args_desc[0]} từ hệ cơ số {args_raw[1]} sang số nguyên (`int`)"
                 return f"ép kiểu {args_desc[0]} sang số nguyên (`int`)"
             if fname == "float" and args_raw:
                 return f"ép kiểu {args_desc[0]} sang số thực (`float`)"
@@ -2300,12 +2828,34 @@ class ExprTranslator:
                 return f"chuyển đổi {args_desc[0]} thành chuỗi ký tự (`str`)"
             if fname == "bool" and args_raw:
                 return f"chuyển đổi {args_desc[0]} sang giá trị đúng/sai (`bool`)"
+            if fname == "bytes":
+                if len(args_raw) >= 2:
+                    return f"chuyển {args_desc[0]} thành chuỗi byte (`bytes`) theo bảng mã {args_raw[1]}"
+                return f"tạo hoặc chuyển đổi {args_desc[0]} thành chuỗi byte bất biến (`bytes`)" if args_desc else "tạo chuỗi byte rỗng (`bytes()`)"
+            if fname == "bytearray":
+                return f"tạo mảng byte có thể chỉnh sửa (`bytearray`) từ {args_desc[0]}" if args_desc else "tạo mảng byte rỗng (`bytearray()`)"
+            if fname == "hex" and args_raw:
+                return f"chuyển số nguyên {args_raw[0]} sang chuỗi hệ thập lục phân (`0x...`)"
+            if fname == "bin" and args_raw:
+                return f"chuyển số nguyên {args_raw[0]} sang chuỗi nhị phân (`0b...`)"
+            if fname == "oct" and args_raw:
+                return f"chuyển số nguyên {args_raw[0]} sang chuỗi hệ bát phân (`0o...`)"
+            if fname == "ord" and args_raw:
+                return f"mã số nguyên Unicode/ASCII của ký tự {args_raw[0]} (hàm `ord`)"
+            if fname == "chr" and args_raw:
+                return f"ký tự ứng với mã Unicode/ASCII {args_raw[0]} (hàm `chr`)"
             if fname == "list":
                 return f"chuyển đổi {args_desc[0]} thành danh sách (`list`)" if args_desc else "tạo danh sách rỗng (`list()`)"
+            if fname == "tuple":
+                return f"chuyển đổi {args_desc[0]} thành bộ giá trị bất biến (`tuple`)" if args_desc else "tạo tuple rỗng (`tuple()`)"
             if fname == "set":
                 return f"chuyển đổi {args_desc[0]} thành tập hợp không trùng lặp (`set`)" if args_desc else "tạo tập hợp rỗng (`set()`)"
+            if fname == "frozenset":
+                return f"tạo tập hợp bất biến (`frozenset`) từ {args_desc[0]}" if args_desc else "tạo tập hợp bất biến rỗng (`frozenset()`)"
             if fname == "dict":
-                return "tạo một từ điển (`dict`) mới"
+                return f"tạo từ điển (`dict`) từ {args_desc[0]}" if args_desc else "tạo một từ điển (`dict`) mới"
+            if fname == "complex" and args_raw:
+                return f"tạo số phức từ {', '.join(args_raw)}"
             if fname == "sum" and args_raw:
                 return f"tổng tất cả các phần tử trong {args_raw[0]}"
             if fname == "max" and args_raw:
@@ -2318,6 +2868,14 @@ class ExprTranslator:
                 if len(args_raw) >= 2:
                     return f"làm tròn {args_raw[0]} đến {args_raw[1]} chữ số thập phân"
                 return f"làm tròn số {args_raw[0]}"
+            if fname == "all" and args_raw:
+                return f"kiểm tra tất cả các phần tử trong {args_raw[0]} có đều đúng (`True`) hay không"
+            if fname == "any" and args_raw:
+                return f"kiểm tra có ít nhất một phần tử trong {args_raw[0]} đúng (`True`) hay không"
+            if fname == "map" and len(args_raw) >= 2:
+                return f"áp dụng hàm {args_raw[0]} lần lượt lên từng phần tử của {args_raw[1]}"
+            if fname == "filter" and len(args_raw) >= 2:
+                return f"lọc các phần tử trong {args_raw[1]} thỏa mãn điều kiện của hàm {args_raw[0]}"
             if fname == "sorted" and args_raw:
                 rev = any(kw.arg == "reverse" and isinstance(kw.value, ast.Constant) and kw.value.value is True for kw in node.keywords)
                 order = "giảm dần" if rev else "tăng dần"
@@ -2328,24 +2886,61 @@ class ExprTranslator:
                 return f"từng cặp (chỉ số, giá trị) của {args_raw[0]}"
             if fname == "zip" and args_raw:
                 return f"từng bộ phần tử ghép song song từ {join_vn_list(args_raw)}"
+            if fname == "iter" and args_raw:
+                return f"tạo bộ lặp (iterator) từ {args_raw[0]}"
+            if fname == "next" and args_raw:
+                return f"lấy phần tử kế tiếp từ bộ lặp {args_raw[0]}" + (f" (mặc định {args_raw[1]} nếu hết)" if len(args_raw) >= 2 else "")
             if fname == "open" and args_raw:
                 mode = f" với chế độ {args_raw[1]}" if len(args_raw) >= 2 else ""
                 return f"mở tệp {args_raw[0]}{mode}"
             if fname == "isinstance" and len(args_raw) >= 2:
                 return f"kiểm tra {args_raw[0]} có thuộc kiểu dữ liệu {args_raw[1]} hay không"
+            if fname == "issubclass" and len(args_raw) >= 2:
+                return f"kiểm tra lớp {args_raw[0]} có kế thừa từ lớp {args_raw[1]} hay không"
             if fname == "type" and args_raw:
                 return f"kiểu dữ liệu của {args_raw[0]}"
+            if fname == "id" and args_raw:
+                return f"địa chỉ định danh duy nhất trong bộ nhớ của {args_raw[0]}"
+            if fname == "hash" and args_raw:
+                return f"giá trị băm (hash) của {args_raw[0]}"
+            if fname == "repr" and args_raw:
+                return f"chuỗi biểu diễn chính thức (dùng kiểm lỗi) của {args_raw[0]}"
+            if fname == "format" and args_raw:
+                return f"định dạng giá trị {args_raw[0]}" + (f" theo mẫu {args_raw[1]}" if len(args_raw) >= 2 else "")
+            if fname == "getattr" and len(args_raw) >= 2:
+                return f"lấy thuộc tính {args_raw[1]} của đối tượng {args_raw[0]}"
+            if fname == "setattr" and len(args_raw) >= 3:
+                return f"gán thuộc tính {args_raw[1]} của {args_raw[0]} bằng {args_raw[2]}"
+            if fname == "hasattr" and len(args_raw) >= 2:
+                return f"kiểm tra đối tượng {args_raw[0]} có thuộc tính {args_raw[1]} hay không"
+            if fname == "callable" and args_raw:
+                return f"kiểm tra {args_raw[0]} có thể gọi như một hàm hay không"
+            if fname == "dir":
+                return f"danh sách thuộc tính và phương thức của {args_raw[0]}" if args_raw else "danh sách tên trong phạm vi hiện tại"
+            if fname == "eval" and args_raw:
+                return f"đánh giá và thực thi chuỗi biểu thức Python {args_raw[0]}"
+            if fname == "exec" and args_raw:
+                return f"thực thi đoạn mã Python chứa trong {args_raw[0]}"
+            if fname in ("exit", "quit"):
+                return f"thoát chương trình ngay lập tức" + (f" với mã {args_raw[0]}" if args_raw else "")
             if fname == "super":
                 return "truy cập tới lớp cha (`super()`)"
 
-            if fname[0].isupper():
+            # 2. Tra cứu từ điển các hàm thư viện chuẩn & hệ sinh thái phổ biến (Crypto, math, random, json...)
+            known_lib_desc = self._describe_known_library_call(canonical, short_canon, args_desc, args_raw, node, detailed)
+            if known_lib_desc:
+                return known_lib_desc
+
+            # 3. Khởi tạo đối tượng lớp (viết hoa chữ cái đầu, trừ chữ viết tắt toàn hoa như GCD)
+            if fname[0].isupper() and not fname.isupper():
                 arg_txt = f" với tham số {', '.join(args_raw)}" if args_raw else ""
                 return f"tạo một đối tượng mới của lớp `{fname}`{arg_txt}"
 
             all_args = args_raw + [f"`{kw.arg}={safe_unparse(kw.value)}`" for kw in node.keywords if kw.arg]
+            origin_hint = f" (từ `{canonical.rsplit('.', 1)[0]}`)" if "." in canonical else ""
             if all_args:
-                return f"gọi hàm `{fname}()` với tham số {', '.join(all_args)}"
-            return f"gọi hàm `{fname}()`"
+                return f"gọi hàm `{fname}()`{origin_hint} với tham số {', '.join(all_args)}"
+            return f"gọi hàm `{fname}()`{origin_hint}"
 
         return f"gọi biểu thức `{safe_unparse(node)}`"
 
@@ -2379,7 +2974,8 @@ class LineTranslator:
     def __init__(self, code):
         self.code = code
         self.lines = code.splitlines()
-        self.expr = ExprTranslator()
+        self.import_map = {}
+        self.expr = ExprTranslator({}, code)
         self.comments = self._extract_comments(code)
         self.line_info = {}
 
@@ -2438,6 +3034,8 @@ class LineTranslator:
         return None
 
     def translate(self, tree):
+        self.import_map = extract_import_map(tree)
+        self.expr = ExprTranslator(self.import_map, self.code)
         self._visit_block(tree.body, depth=0, context="Chương trình chính", in_class=None, is_scope_start=True)
 
         result_lines = []
@@ -2782,11 +3380,13 @@ class LineTranslator:
         if isinstance(node, ast.Import):
             parts_d, parts_c = [], []
             for alias in node.names:
+                lib_note = LIBRARY_DESC_VN.get(alias.name) or LIBRARY_DESC_VN.get(alias.name.split(".")[0])
+                note_txt = f" — {lib_note}" if lib_note else ""
                 if alias.asname:
-                    parts_d.append(f"thư viện `{alias.name}` và đặt tên viết tắt là `{alias.asname}`")
+                    parts_d.append(f"thư viện `{alias.name}` (đặt tên viết tắt `{alias.asname}`){note_txt}")
                     parts_c.append(f"`{alias.name}` (bí danh `{alias.asname}`)")
                 else:
-                    parts_d.append(f"thư viện `{alias.name}`")
+                    parts_d.append(f"thư viện `{alias.name}`{note_txt}")
                     parts_c.append(f"`{alias.name}`")
             d_txt = f"Nhập (import) {join_vn_list(parts_d)} để sử dụng trong chương trình."
             c_txt = f"Nhập {join_vn_list(parts_c)}."
@@ -2795,15 +3395,17 @@ class LineTranslator:
 
         if isinstance(node, ast.ImportFrom):
             mod = ("." * node.level) + (node.module or "")
+            lib_note = LIBRARY_DESC_VN.get(mod) or LIBRARY_DESC_VN.get(mod.split(".")[0])
+            mod_note = f" ({lib_note})" if lib_note else ""
             if len(node.names) == 1 and node.names[0].name == "*":
-                d_txt = f"Nhập toàn bộ hàm, lớp và biến từ thư viện `{mod}`."
+                d_txt = f"Nhập toàn bộ hàm, lớp và biến từ thư viện `{mod}`{mod_note}."
                 c_txt = f"Nhập tất cả từ `{mod}`."
             else:
                 items = [
                     f"`{a.name}` (đổi tên thành `{a.asname}`)" if a.asname else f"`{a.name}`"
                     for a in node.names
                 ]
-                d_txt = f"Từ thư viện `{mod}`, nhập riêng {join_vn_list(items)} để dùng trực tiếp."
+                d_txt = f"Từ thư viện `{mod}`{mod_note}, nhập riêng {join_vn_list(items)} để dùng trực tiếp."
                 c_txt = f"Nhập {join_vn_list(items)} từ `{mod}`."
             self._set_line(node.lineno, d_txt, c_txt, depth, "import", context)
             return
@@ -3011,7 +3613,7 @@ def analyze_and_translate(code):
         return json.dumps(diagnose_syntax_error(err, code), ensure_ascii=False)
 
     # Bước 2: Phân tích tổng quan cả bài code bằng AST Summarizer
-    summarizer = ProgramSummarizer(tree)
+    summarizer = ProgramSummarizer(tree, code)
     summary = summarizer.summarize()
 
     # Bước 3: Kiểm tra tĩnh nhẹ (cảnh báo màu vàng, không chặn dịch)
@@ -3142,7 +3744,26 @@ def main():
     print(f"Trung bình cộng số chẵn: {tb_chan}")
 
 if __name__ == "__main__":
-    main()`
+    main()`,
+
+        rsa_crypto: `# Mật mã RSA cơ bản với Crypto.Util.number và hàm pow() 3 tham số
+from Crypto.Util.number import getPrime, inverse, bytes_to_long, long_to_bytes, GCD
+
+Message = bytes_to_long(b"[redacted]")
+Message_fixed = bytes_to_long(b"[redacted]")
+e = 0x11
+p = getPrime(1024)
+q = getPrime(1024)
+phi = (p - 1) * (q - 1)
+d = inverse(e, phi)
+N = p * q
+
+ciphertext = pow(Message, e, N)
+ciphertext2 = pow(Message_fixed, e, N)
+
+print(ciphertext, ciphertext2)
+print(Message - Message_fixed)
+print(N)`
       };
 
       // ==================== 2. TRẠNG THÁI ỨNG DỤNG ====================
