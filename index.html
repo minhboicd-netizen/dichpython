@@ -201,6 +201,7 @@
             <option value="try_warnings">7. Try/Except &amp; Cảnh báo tĩnh (chia 0, biến lạ)</option>
             <option value="main_guard">8. Chương trình chuẩn có main() &amp; if __name__ == "__main__"</option>
             <option value="rsa_crypto">9. Mật mã RSA cơ bản (Crypto.Util.number &amp; pow)</option>
+            <option value="sage_ctf">10. CTF Crypto (SageMath: PolynomialRing, Zmod, small_roots &amp; LLL)</option>
           </select>
           <svg class="w-4 h-4 text-slate-500 dark:text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
@@ -464,22 +465,40 @@ import tokenize
 # 1. CÁC HÀM TIỆN ÍCH & TỪ ĐIỂN TOÁN TỬ TIẾNG VIỆT
 # =============================================================================
 
-BUILTIN_NAMES = set(dir(builtins)) | {"__name__", "__file__", "__doc__", "self", "cls"}
+BUILTIN_NAMES = set(dir(builtins)) | {
+    "__name__", "__file__", "__doc__", "__package__", "__spec__", "__annotations__"
+}
 
 BINOP_VN = {
     ast.Add: ("cộng", "phép cộng", "+"),
     ast.Sub: ("trừ", "phép trừ", "-"),
     ast.Mult: ("nhân", "phép nhân", "*"),
-    ast.Div: ("chia", "phép chia", "/"),
-    ast.FloorDiv: ("chia lấy nguyên", "phép chia lấy nguyên", "//"),
-    ast.Mod: ("chia lấy dư", "phép chia lấy dư", "%"),
+    ast.Div: ("chia cho", "phép chia", "/"),
+    ast.FloorDiv: ("chia lấy nguyên cho", "phép chia lấy phần nguyên", "//"),
+    ast.Mod: ("chia lấy dư cho", "phép chia lấy phần dư", "%"),
     ast.Pow: ("lũy thừa", "phép lũy thừa", "**"),
+    ast.MatMult: ("nhân ma trận với", "phép nhân ma trận", "@"),
     ast.BitAnd: ("AND bit với", "phép AND bit", "&"),
     ast.BitOr: ("OR bit với", "phép OR bit", "|"),
     ast.BitXor: ("XOR bit với", "phép XOR bit", "^"),
-    ast.LShift: ("dịch trái bit", "phép dịch trái bit", "<<"),
-    ast.RShift: ("dịch phải bit", "phép dịch phải bit", ">>"),
-    ast.MatMult: ("nhân ma trận với", "phép nhân ma trận", "@"),
+    ast.LShift: ("dịch trái bit đi", "phép dịch trái bit", "<<"),
+    ast.RShift: ("dịch phải bit đi", "phép dịch phải bit", ">>"),
+}
+
+AUGOP_VN = {
+    ast.Add: ("Cộng dồn", "vào", "+"),
+    ast.Sub: ("Trừ bớt", "khỏi", "-"),
+    ast.Mult: ("Nhân dồn", "với", "*"),
+    ast.Div: ("Chia trực tiếp", "cho", "/"),
+    ast.FloorDiv: ("Chia lấy nguyên", "cho", "//"),
+    ast.Mod: ("Chia lấy dư", "cho", "%"),
+    ast.Pow: ("Lũy thừa trực tiếp", "với số mũ", "**"),
+    ast.MatMult: ("Nhân ma trận trực tiếp", "với", "@"),
+    ast.BitAnd: ("AND bit trực tiếp", "với", "&"),
+    ast.BitOr: ("OR bit trực tiếp", "với", "|"),
+    ast.BitXor: ("XOR bit trực tiếp", "với", "^"),
+    ast.LShift: ("Dịch trái bit", "đi", "<<"),
+    ast.RShift: ("Dịch phải bit", "đi", ">>"),
 }
 
 CMPOP_VN = {
@@ -495,35 +514,61 @@ CMPOP_VN = {
     ast.NotIn: "không nằm trong",
 }
 
-AUGOP_VN = {
-    ast.Add: ("Cộng dồn", "vào", "+"),
-    ast.Sub: ("Trừ bớt", "khỏi", "-"),
-    ast.Mult: ("Nhân dồn", "với", "*"),
-    ast.Div: ("Chia trực tiếp", "cho", "/"),
-    ast.FloorDiv: ("Chia lấy nguyên trực tiếp", "cho", "//"),
-    ast.Mod: ("Lấy số dư trực tiếp", "khi chia cho", "%"),
-    ast.Pow: ("Lũy thừa trực tiếp", "với số mũ", "**"),
-}
-
-# Mô tả ngắn cho các thư viện chuẩn & thư viện phổ biến (mật mã, toán học, hệ thống, dữ liệu)
+# Mô tả ngắn cho các thư viện chuẩn & thư viện phổ biến (toán học, tính toán, mật mã, CTF Crypto)
 LIBRARY_DESC_VN = {
+    # --- Mật mã học (PyCryptodome / Cryptography / ECDSA / CTF Crypto) ---
     "Crypto.Util.number": "thư viện mật mã hỗ trợ số nguyên lớn, số nguyên tố và nghịch đảo modulo (PyCryptodome)",
     "Cryptodome.Util.number": "thư viện mật mã hỗ trợ số nguyên lớn, số nguyên tố và nghịch đảo modulo (PyCryptodome)",
-    "Crypto.Util.Padding": "thư viện thêm/gỡ lớp đệm (padding) cho mật mã khối",
-    "Cryptodome.Util.Padding": "thư viện thêm/gỡ lớp đệm (padding) cho mật mã khối",
-    "Crypto.Cipher": "thư viện thuật toán mã hóa đối xứng/bất đối xứng (AES, DES, RSA...)",
-    "Cryptodome.Cipher": "thư viện thuật toán mã hóa đối xứng/bất đối xứng (AES, DES, RSA...)",
-    "Crypto.PublicKey": "thư viện tạo và xử lý khóa công khai/bí mật (RSA, DSA, ECC)",
-    "Crypto.Hash": "thư viện hàm băm mật mã (PyCryptodome)",
+    "Crypto.Util.Padding": "thư viện thêm/gỡ lớp đệm (padding PKCS#7) cho mật mã khối",
+    "Cryptodome.Util.Padding": "thư viện thêm/gỡ lớp đệm (padding PKCS#7) cho mật mã khối",
+    "Crypto.Util.strxor": "thư viện thực hiện phép XOR nhanh trên chuỗi byte",
+    "Cryptodome.Util.strxor": "thư viện thực hiện phép XOR nhanh trên chuỗi byte",
+    "Crypto.Cipher": "thư viện thuật toán mã hóa đối xứng/bất đối xứng (AES, DES, ChaCha20, PKCS1_OAEP...)",
+    "Cryptodome.Cipher": "thư viện thuật toán mã hóa đối xứng/bất đối xứng (AES, DES, ChaCha20, PKCS1_OAEP...)",
+    "Crypto.PublicKey": "thư viện tạo và xử lý khóa công khai/bí mật (RSA, DSA, ECC, ElGamal)",
+    "Cryptodome.PublicKey": "thư viện tạo và xử lý khóa công khai/bí mật (RSA, DSA, ECC, ElGamal)",
+    "Crypto.Signature": "thư viện tạo và xác minh chữ ký số (PKCS#1, PSS, DSS/ECDSA)",
+    "Crypto.Hash": "thư viện hàm băm mật mã & HMAC/CMAC (PyCryptodome)",
+    "Crypto.Protocol.KDF": "thư viện hàm dẫn xuất khóa mật mã (PBKDF2, scrypt, HKDF)",
+    "Crypto.Protocol.SecretSharing": "thư viện chia sẻ bí mật Shamir (Shamir's Secret Sharing)",
     "Crypto.Random": "thư viện sinh dữ liệu ngẫu nhiên an toàn mật mã",
-    "gmpy2": "thư viện tính toán số nguyên lớn siêu tốc (căn bậc k, nghịch đảo modulo, số nguyên tố)",
-    "hashlib": "thư viện hàm băm mật mã chuẩn (MD5, SHA-1, SHA-256, SHA-512...)",
+    "cryptography": "thư viện mật mã hiện đại của Python (Fernet, AES-GCM, RSA, ECC, X.509)",
+    "cryptography.fernet": "thư viện mã hóa đối xứng có xác thực Fernet",
+    "cryptography.hazmat.primitives.ciphers.aead": "thư viện mã hóa xác thực AEAD (AESGCM, ChaCha20Poly1305)",
+    "ecdsa": "thư viện chữ ký số trên đường cong Elliptic (ECDSA)",
+    "fastecdsa": "thư viện tính toán đường cong Elliptic tốc độ cao",
+    "hashlib": "thư viện hàm băm mật mã chuẩn (MD5, SHA-1, SHA-256, SHA-512, SHA-3...)",
     "hmac": "thư viện tạo mã xác thực thông điệp HMAC",
-    "base64": "thư viện mã hóa và giải mã Base64 / Base32 / Base16",
+    "base64": "thư viện mã hóa và giải mã Base64 / Base32 / Base16 / Base85",
     "binascii": "thư viện chuyển đổi giữa dữ liệu nhị phân (bytes) và hệ thập lục phân (hex)",
     "secrets": "thư viện sinh khóa và số ngẫu nhiên an toàn cho mật mã",
+    "codecs": "thư viện mã hóa/giải mã bảng mã ký tự và ROT13/hex",
+    # --- Toán học đại số, Lý thuyết số, Lưới & CTF Solver ---
+    "sage": "hệ thống toán học đại số SageMath (vành đa thức, trường hữu hạn, lưới LLL, đường cong Elliptic)",
+    "sage.all": "toàn bộ bộ công cụ toán học đại số SageMath (PolynomialRing, Zmod, GF, Matrix, LLL, EllipticCurve...)",
+    "gmpy2": "thư viện tính toán số nguyên lớn siêu tốc (căn bậc k, nghịch đảo modulo, số nguyên tố, Jacobi)",
+    "sympy": "thư viện toán học biểu tượng (giải phương trình, đạo hàm, tích phân, phân tích thừa số, lý thuyết số)",
+    "sympy.ntheory": "mô-đun lý thuyết số của SymPy (phân tích thừa số, CRT, logarit rời rạc, căn modulo)",
+    "z3": "bộ giải ràng buộc & chứng minh định lý SMT Z3 (dùng nhiều trong CTF Crypto & Reverse)",
+    "fpylll": "thư viện rút gọn cơ sở lưới tốc độ cao (LLL, BKZ, CVP, SVP)",
+    "galois": "thư viện tính toán trên trường hữu hạn GF(p^m) và đa thức trên trường hữu hạn",
+    "factordb.factordb": "thư viện tra cứu phân tích thừa số nguyên tố trực tuyến trên FactorDB",
+    "randcrack": "thư viện khôi phục trạng thái và dự đoán bộ sinh số ngẫu nhiên Mersenne Twister (MT19937)",
+    "pwn": "bộ công cụ khai thác & giao tiếp CTF Pwntools (kết nối server, đóng gói byte, XOR)",
+    "pwnlib": "thư viện lõi của bộ công cụ CTF Pwntools",
     "math": "thư viện toán học chuẩn (căn bậc hai, lượng giác, ƯCLN, giai thừa...)",
-    "random": "thư viện sinh số ngẫu nhiên và lấy mẫu",
+    "cmath": "thư viện toán học cho số phức",
+    "fractions": "thư viện tính toán phân số chính xác (tử số / mẫu số)",
+    "decimal": "thư viện tính toán số thập phân độ chính xác cao tùy chỉnh",
+    "statistics": "thư viện thống kê cơ bản (trung bình, trung vị, phương sai, độ lệch chuẩn)",
+    "numpy": "thư viện tính toán mảng, đại số tuyến tính và ma trận số học tốc độ cao",
+    "numpy.linalg": "mô-đun đại số tuyến tính của NumPy (nghịch đảo, định thức, trị riêng, giải hệ)",
+    "scipy": "thư viện tính toán khoa học, tối ưu hóa, thống kê và xử lý tín hiệu",
+    "scipy.optimize": "mô-đun tối ưu hóa và tìm nghiệm phương trình số học của SciPy",
+    "scipy.linalg": "mô-đun đại số tuyến tính nâng cao của SciPy",
+    "pandas": "thư viện phân tích và xử lý bảng dữ liệu",
+    # --- Thư viện chuẩn hệ thống & dữ liệu ---
+    "random": "thư viện sinh số ngẫu nhiên và lấy mẫu (dùng thuật toán MT19937)",
     "json": "thư viện đọc và ghi dữ liệu định dạng JSON",
     "re": "thư viện xử lý biểu thức chính quy (Regex)",
     "os": "thư viện tương tác với hệ điều hành, thư mục và biến môi trường",
@@ -540,8 +585,15 @@ LIBRARY_DESC_VN = {
     "string": "thư viện hằng số ký tự (chữ cái, chữ số, dấu câu)",
     "socket": "thư viện lập trình mạng TCP/UDP",
     "requests": "thư viện gửi yêu cầu HTTP/API",
-    "numpy": "thư viện tính toán mảng và ma trận số học",
-    "pandas": "thư viện phân tích và xử lý bảng dữ liệu",
+}
+
+SAGE_RING_NAMES_VN = {
+    "ZZ": "vành số nguyên `ZZ`",
+    "QQ": "trường số hữu tỉ `QQ`",
+    "RR": "trường số thực `RR`",
+    "CC": "trường số phức `CC`",
+    "RDF": "trường số thực dấu phẩy động `RDF`",
+    "CDF": "trường số phức dấu phẩy động `CDF`",
 }
 
 BINOP_PRECEDENCE = {
@@ -796,15 +848,31 @@ class ProgramSummarizer:
             "has_regex": False,
             "has_json": False,
             "has_random": False,
+            "has_sage_algebra": False,
+            "has_lattice": False,
+            "has_ecc": False,
+            "has_z3": False,
+            "has_sympy_numpy": False,
+            "has_pwntools": False,
         }
 
         string_methods = {"split", "join", "strip", "replace", "lower", "upper", "title", "startswith", "endswith"}
         crypto_funcs = {
             "bytes_to_long", "long_to_bytes", "getPrime", "getStrongPrime", "inverse", "GCD",
-            "isPrime", "pad", "unpad", "get_random_bytes", "getRandomNBitInteger", "invert", "iroot"
+            "isPrime", "pad", "unpad", "get_random_bytes", "getRandomNBitInteger", "invert", "iroot",
+            "strxor", "strxor_c", "xor", "powmod", "PBKDF2", "scrypt", "HKDF", "Fernet", "AESGCM", "FactorDB", "RandCrack"
         }
+        sage_funcs = {
+            "PolynomialRing", "Zmod", "IntegerModRing", "GF", "FiniteField", "Matrix", "matrix",
+            "vector", "crt", "CRT", "CRT_list", "discrete_log", "xgcd", "power_mod", "inverse_mod",
+            "euler_phi", "continued_fraction", "convergents", "ideal", "Ideal", "factor", "legendre_symbol", "jacobi_symbol"
+        }
+        ecc_funcs = {"EllipticCurve", "SigningKey", "VerifyingKey"}
+        z3_funcs = {"Solver", "Optimize", "BitVec", "BitVecs", "BitVecVal", "Int", "Ints", "Real", "Reals", "LShR"}
+        sym_np_funcs = {"Symbol", "symbols", "solve", "nsolve", "simplify", "diff", "integrate", "factorint", "totient", "array", "zeros", "ones", "linspace"}
+        pwn_funcs = {"remote", "process", "p32", "p64", "u32", "u64", "enhex", "unhex", "b64e", "b64d"}
         hash_funcs = {"md5", "sha1", "sha256", "sha512", "sha3_256", "sha224", "sha384", "pbkdf2_hmac"}
-        enc_funcs = {"b64encode", "b64decode", "b16encode", "b16decode", "b32encode", "b32decode", "hexlify", "unhexlify"}
+        enc_funcs = {"b64encode", "b64decode", "b16encode", "b16decode", "b32encode", "b32decode", "b85encode", "b85decode", "hexlify", "unhexlify"}
         rand_funcs = {"randint", "randrange", "random", "uniform", "choice", "shuffle", "sample", "token_bytes", "token_hex"}
 
         def inspect(cur, in_loop=False):
@@ -843,12 +911,16 @@ class ProgramSummarizer:
                     if t_name not in traits["acc_targets"]:
                         traits["acc_targets"].append(t_name)
             elif isinstance(cur, ast.Compare):
-                if len(cur.ops) == 1 and isinstance(cur.left, ast.BinOp) and isinstance(cur.left.op, ast.Mod):
-                    r = cur.comparators[0]
-                    if isinstance(r, ast.Constant) and r.value == 0:
-                        div_s = safe_unparse(cur.left.right)
-                        if div_s not in traits["divisors"]:
-                            traits["divisors"].append(div_s)
+                if (
+                    len(cur.ops) == 1
+                    and isinstance(cur.ops[0], (ast.Eq, ast.NotEq))
+                    and isinstance(cur.left, ast.BinOp)
+                    and isinstance(cur.left.op, ast.Mod)
+                    and is_zero_constant(cur.comparators[0])
+                ):
+                    div_s = safe_unparse(cur.left.right)
+                    if div_s not in traits["divisors"]:
+                        traits["divisors"].append(div_s)
             elif isinstance(cur, ast.Call):
                 if isinstance(cur.func, ast.Name):
                     fn = cur.func.id
@@ -860,15 +932,25 @@ class ProgramSummarizer:
                         traits["has_print"] = True
                     elif fn == "open":
                         traits["has_file"] = True
-                    elif fn == "sum":
-                        traits["has_sum_acc"] = True
-                    elif fn in ("sorted", "max", "min"):
+                    elif fn in ("sorted", "min", "max"):
                         traits["has_sort_minmax"] = True
-                    elif fn == "pow" and len(cur.args) == 3:
+                    elif fn == "pow" and len(cur.args) >= 3:
                         traits["has_mod_pow"] = True
                         traits["has_rsa_crypto"] = True
-                    if short in crypto_funcs or canon.startswith(("Crypto.", "Cryptodome.")):
+                    if short in crypto_funcs or canon.startswith(("Crypto.", "Cryptodome.", "cryptography.")):
                         traits["has_rsa_crypto"] = True
+                    if short in sage_funcs or canon.startswith("sage."):
+                        traits["has_sage_algebra"] = True
+                    if short in ("IntegerMatrix", "LLL", "BKZ", "CVP") or canon.startswith("fpylll."):
+                        traits["has_lattice"] = True
+                    if short in ecc_funcs or canon.startswith(("ecdsa.", "fastecdsa.")):
+                        traits["has_ecc"] = True
+                    if short in z3_funcs or canon.startswith("z3."):
+                        traits["has_z3"] = True
+                    if short in sym_np_funcs or canon.startswith(("sympy.", "numpy.", "scipy.")):
+                        traits["has_sympy_numpy"] = True
+                    if short in pwn_funcs or canon.startswith(("pwn.", "pwnlib.")):
+                        traits["has_pwntools"] = True
                     if short in hash_funcs or canon.startswith("hashlib."):
                         traits["has_hashing"] = True
                     if short in enc_funcs or canon.startswith(("base64.", "binascii.")):
@@ -887,8 +969,21 @@ class ProgramSummarizer:
                         traits["has_file"] = True
                     elif m == "sort":
                         traits["has_sort_minmax"] = True
-                    elif m in ("encrypt", "decrypt"):
+                    elif m in ("encrypt", "decrypt", "encrypt_and_digest", "decrypt_and_verify"):
                         traits["has_rsa_crypto"] = True
+                    elif m in ("small_roots", "groebner_basis", "resultant", "change_ring", "monic"):
+                        traits["has_sage_algebra"] = True
+                    elif m in ("LLL", "BKZ"):
+                        traits["has_lattice"] = True
+                        traits["has_sage_algebra"] = True
+                    elif m in ("lift_x", "weil_pairing", "tate_pairing", "xy"):
+                        traits["has_ecc"] = True
+                    elif m in ("check", "model", "as_long") and traits["has_z3"]:
+                        traits["has_z3"] = True
+                    elif m in ("recvuntil", "recvline", "sendline", "sendlineafter", "interactive"):
+                        traits["has_pwntools"] = True
+                    elif canon_base.startswith(("sympy", "numpy", "np", "scipy")):
+                        traits["has_sympy_numpy"] = True
                     elif m in ("hexdigest", "digest") or canon_base == "hashlib":
                         traits["has_hashing"] = True
                     elif m in enc_funcs or canon_base in ("base64", "binascii"):
@@ -1568,6 +1663,18 @@ class ProgramSummarizer:
             self._add_pattern("file", "Đọc/ghi tệp")
         if all_traits["has_sort_minmax"]:
             self._add_pattern("sort", "Sắp xếp / Tìm cực trị")
+        if all_traits["has_sage_algebra"]:
+            self._add_pattern("sage_algebra", "Đại số & Đa thức (SageMath)")
+        if all_traits["has_lattice"]:
+            self._add_pattern("lattice", "Rút gọn lưới (LLL/BKZ)")
+        if all_traits["has_ecc"]:
+            self._add_pattern("ecc", "Đường cong Elliptic (ECC)")
+        if all_traits["has_z3"]:
+            self._add_pattern("z3", "Giải ràng buộc (Z3 SMT)")
+        if all_traits["has_sympy_numpy"]:
+            self._add_pattern("math_compute", "Tính toán toán học (SymPy/NumPy)")
+        if all_traits["has_pwntools"]:
+            self._add_pattern("pwntools", "Giao tiếp CTF (Pwntools)")
         if all_traits["has_rsa_crypto"]:
             self._add_pattern("crypto", "Mật mã học / RSA" if all_traits["has_mod_pow"] else "Mật mã học")
         if all_traits["has_hashing"]:
@@ -1597,6 +1704,21 @@ class ProgramSummarizer:
                 arch_parts.append("dùng hàm `main()` để điều phối luồng thực thi")
 
         tech_notes = []
+        if all_traits["has_sage_algebra"] or all_traits["has_lattice"] or all_traits["has_ecc"]:
+            sage_parts = []
+            if all_traits["has_sage_algebra"]:
+                sage_parts.append("vành đa thức / số học modulo (SageMath)")
+            if all_traits["has_lattice"]:
+                sage_parts.append("rút gọn cơ sở lưới LLL/BKZ")
+            if all_traits["has_ecc"]:
+                sage_parts.append("toán học đường cong Elliptic (ECC)")
+            tech_notes.append(f"các kỹ thuật đại số & giải mã CTF gồm {join_vn_list(sage_parts)}")
+        if all_traits["has_z3"]:
+            tech_notes.append("bộ giải hệ ràng buộc SMT Z3 để tìm nghiệm thỏa mãn điều kiện")
+        if all_traits["has_sympy_numpy"]:
+            tech_notes.append("tính toán toán học/ma trận với SymPy/NumPy/SciPy")
+        if all_traits["has_pwntools"]:
+            tech_notes.append("giao tiếp tự động với máy chủ/tiến trình CTF qua Pwntools")
         if all_traits["has_rsa_crypto"]:
             if all_traits["has_mod_pow"]:
                 tech_notes.append("các phép toán mật mã bất đối xứng (như sinh số nguyên tố, nghịch đảo modulo, chuyển byte sang số nguyên và lũy thừa modulo `pow(m, e, N)` kiểu RSA)")
@@ -1880,6 +2002,7 @@ class StaticAnalyzer(ast.NodeVisitor):
                 self.module_defs.add(stmt.name)
         self.scopes = [set(BUILTIN_NAMES)]
         self.in_function = False
+        self.has_wildcard_import = False
 
     def add_warning(self, lineno, kind, message, suggestion):
         key = (lineno, kind, message)
@@ -1925,6 +2048,7 @@ class StaticAnalyzer(ast.NodeVisitor):
     def visit_ImportFrom(self, node):
         for alias in node.names:
             if alias.name == "*":
+                self.has_wildcard_import = True
                 continue
             name = alias.asname if alias.asname else alias.name
             self.define_name(name)
@@ -1977,7 +2101,7 @@ class StaticAnalyzer(ast.NodeVisitor):
 
     def visit_Name(self, node):
         if isinstance(node.ctx, ast.Load):
-            if not self.is_defined(node.id):
+            if not self.has_wildcard_import and not self.is_defined(node.id):
                 self.add_warning(
                     node.lineno,
                     "NameError",
@@ -2426,10 +2550,17 @@ class ExprTranslator:
             return f"biểu thức điều kiện 1 dòng: lấy {yes_v} nếu {cond}, ngược lại lấy {no_v}"
         return f"{yes_v} nếu {cond}, ngược lại {no_v}"
 
+    def _describe_ring_arg(self, arg_node, detailed=True):
+        """Diễn giải thân thiện đối số vành/trường trong SageMath (ZZ, QQ, Zmod(N), GF(p)...)."""
+        if isinstance(arg_node, ast.Name) and arg_node.id in SAGE_RING_NAMES_VN:
+            return SAGE_RING_NAMES_VN[arg_node.id]
+        return self.describe(arg_node, detailed)
+
     def _describe_known_library_call(self, canonical_name, short_name, args_desc, args_raw, node, detailed):
         """
-        Từ điển dịch nghĩa tiếng Việt cho các hàm thuộc thư viện chuẩn & hệ sinh thái phổ biến
-        (Crypto.Util.number / PyCryptodome, gmpy2, hashlib, base64, math, random, secrets, json, re, os, itertools...).
+        Từ điển dịch nghĩa tiếng Việt cho các hàm/lớp thuộc thư viện Toán học, Tính toán khoa học,
+        Giải mã & CTF mảng Crypto (SageMath, SymPy, NumPy, SciPy, Z3, PyCryptodome, Cryptography,
+        gmpy2, Pwntools, fpylll, FactorDB, RandCrack, ECDSA, hashlib, base64, math, random, json...).
         """
         a0 = args_desc[0] if len(args_desc) >= 1 else ""
         a1 = args_desc[1] if len(args_desc) >= 2 else ""
@@ -2437,10 +2568,143 @@ class ExprTranslator:
         r0 = args_raw[0] if len(args_raw) >= 1 else ""
         r1 = args_raw[1] if len(args_raw) >= 2 else ""
         r2 = args_raw[2] if len(args_raw) >= 3 else ""
+        kw_map = {kw.arg: safe_unparse(kw.value) for kw in node.keywords if kw.arg}
 
         mod_prefix = canonical_name.rsplit(".", 1)[0] if "." in canonical_name else ""
 
-        # ---- 1. MẬT MÃ HỌC: Crypto.Util.number / Cryptodome / gmpy2 / Crypto.Util.Padding ----
+        # ---- 1. SAGEMATH / ĐẠI SỐ / LÝ THUYẾT SỐ / ĐA THỨC / LƯỚI / ECC (CTF CRYPTO) ----
+        if short_name == "PolynomialRing":
+            ring_txt = self._describe_ring_arg(node.args[0], False) if len(node.args) >= 1 else "vành cơ sở"
+            var_name = kw_map.get("names") or (safe_unparse(node.args[1]) if len(node.args) >= 2 else "")
+            if var_name:
+                if detailed:
+                    return f"vành đa thức theo biến {backtick(var_name)} có hệ số thuộc {ring_txt} (dùng để lập và giải phương trình đa thức trong SageMath)"
+                return f"vành đa thức biến {backtick(var_name)} trên {ring_txt}"
+            return f"vành đa thức có hệ số thuộc {ring_txt} (`PolynomialRing`)"
+
+        if short_name in ("Zmod", "IntegerModRing"):
+            if detailed:
+                return f"vành số nguyên theo modulo {r0} (các phép toán tự động chia lấy dư cho {r0}, hàm `{short_name}`)" if r0 else f"vành số nguyên modulo (`{short_name}`)"
+            return f"vành số nguyên modulo {r0} (`{short_name}`)" if r0 else f"vành modulo (`{short_name}`)"
+
+        if short_name in ("GF", "FiniteField"):
+            if detailed:
+                return f"trường hữu hạn Galois có bậc {r0} (các phép cộng, nhân, chia thực hiện trong `GF({safe_unparse(node.args[0])})`)" if r0 else f"trường hữu hạn Galois (`{short_name}`)"
+            return f"trường hữu hạn `GF({safe_unparse(node.args[0])})`" if r0 else f"trường hữu hạn (`{short_name}`)"
+
+        if short_name == "EllipticCurve":
+            if len(node.args) >= 2:
+                field_txt = self._describe_ring_arg(node.args[0], False)
+                if detailed:
+                    return f"đường cong Elliptic định nghĩa trên {field_txt} với hệ số phương trình {r1} (`EllipticCurve`)"
+                return f"đường cong Elliptic trên {field_txt} với tham số {r1}"
+            if r0:
+                return f"đường cong Elliptic có hệ số {r0} (`EllipticCurve`)"
+            return "định nghĩa đường cong Elliptic (`EllipticCurve`)"
+
+        if short_name in ("Matrix", "matrix"):
+            if len(node.args) >= 2 and isinstance(node.args[0], (ast.Name, ast.Call)):
+                ring_txt = self._describe_ring_arg(node.args[0], False)
+                rest = ", ".join(args_raw[1:])
+                if detailed:
+                    return f"ma trận có các phần tử thuộc {ring_txt} khởi tạo từ {rest} (dùng cho đại số tuyến tính hoặc bài toán lưới)"
+                return f"ma trận trên {ring_txt} từ {rest}"
+            return f"ma trận khởi tạo từ {', '.join(args_raw)} (`{short_name}`)" if args_raw else f"tạo ma trận (`{short_name}`)"
+
+        if short_name == "vector":
+            if len(node.args) >= 2 and isinstance(node.args[0], (ast.Name, ast.Call)):
+                ring_txt = self._describe_ring_arg(node.args[0], False)
+                return f"vector trên {ring_txt} gồm các thành phần {r1} (`vector`)"
+            return f"vector gồm các thành phần {', '.join(args_raw)} (`vector`)" if args_raw else "tạo vector (`vector`)"
+
+        if short_name in ("identity_matrix", "diagonal_matrix", "zero_matrix", "block_matrix"):
+            mat_names = {
+                "identity_matrix": "ma trận đơn vị",
+                "diagonal_matrix": "ma trận đường chéo",
+                "zero_matrix": "ma trận không",
+                "block_matrix": "ma trận ghép khối (block matrix)",
+            }
+            return f"{mat_names[short_name]} khởi tạo từ {', '.join(args_raw)} (`{short_name}`)" if args_raw else f"tạo {mat_names[short_name]}"
+
+        if short_name in ("crt", "CRT", "CRT_list"):
+            if detailed:
+                return f"nghiệm ghép theo Định lý Thặng dư Trung Hoa (Chinese Remainder Theorem) từ {', '.join(args_raw)} (hàm `{short_name}`)" if args_raw else f"giải hệ đồng dư theo Định lý Thặng dư Trung Hoa (`{short_name}`)"
+            return f"giải hệ đồng dư CRT từ {', '.join(args_raw)}" if args_raw else f"tính CRT (`{short_name}`)"
+
+        if short_name == "factor" and r0:
+            return f"kết quả phân tích {r0} thành tích các thừa số (nguyên tố hoặc đa thức bất khả quy, hàm `factor`)" if detailed else f"phân tích thừa số của {r0}"
+
+        if short_name == "discrete_log" and len(args_raw) >= 2:
+            if detailed:
+                return f"lôgarit rời rạc (tìm số mũ `x` thỏa mãn `{safe_unparse(node.args[1])}^x = {safe_unparse(node.args[0])}`) bằng thuật toán Pohlig-Hellman/BSGS (`discrete_log`)"
+            return f"tính lôgarit rời rạc của {r0} theo cơ số {r1}"
+
+        if short_name in ("discrete_log_rho", "discrete_log_lambda", "bsgs") and len(args_raw) >= 2:
+            algo_map = {"discrete_log_rho": "Pollard's Rho", "discrete_log_lambda": "Pollard's Kangaroo/Lambda", "bsgs": "Baby-step Giant-step"}
+            return f"tính lôgarit rời rạc của {r0} theo cơ số {r1} bằng thuật toán {algo_map[short_name]}"
+
+        if short_name in ("xgcd", "gcdext") and len(args_raw) >= 2:
+            if detailed:
+                return f"bộ 3 `(g, s, t)` theo thuật toán Euclid mở rộng thỏa mãn `s*{safe_unparse(node.args[0])} + t*{safe_unparse(node.args[1])} = g` (hàm `{short_name}`)"
+            return f"Euclid mở rộng `(g, s, t)` của {r0} và {r1}"
+
+        if short_name in ("power_mod", "powmod") and len(args_raw) >= 3:
+            if detailed:
+                return f"kết quả lũy thừa modulo nhanh `{safe_unparse(node.args[0])}^{safe_unparse(node.args[1])} mod {safe_unparse(node.args[2])}` (hàm `{short_name}`)"
+            return f"{r0} mũ {r1} mod {r2} (`{short_name}`)"
+
+        if short_name in ("inverse_mod", "mod_inverse") and len(args_raw) >= 2:
+            if detailed:
+                return f"nghịch đảo modulo của {r0} theo modulo {r1} — tìm `x` sao cho `({safe_unparse(node.args[0])} * x) % {safe_unparse(node.args[1])} == 1` (hàm `{short_name}`)"
+            return f"nghịch đảo modulo của {r0} mod {r1}"
+
+        if short_name == "mod" and len(args_raw) >= 2:
+            return f"phần tử {r0} trong vành modulo {r1} (`{safe_unparse(node.args[0])} mod {safe_unparse(node.args[1])}`)"
+
+        if short_name in ("is_prime", "is_pseudoprime", "isprime") and r0:
+            return f"kiểm tra {r0} có phải là số nguyên tố hay không (hàm `{short_name}`)"
+        if short_name in ("next_prime", "nextprime") and r0:
+            return f"số nguyên tố nhỏ nhất lớn hơn {r0} (hàm `{short_name}`)"
+        if short_name in ("previous_prime", "prevprime") and r0:
+            return f"số nguyên tố lớn nhất nhỏ hơn {r0} (hàm `{short_name}`)"
+        if short_name == "random_prime" and r0:
+            return f"một số nguyên tố ngẫu nhiên trong giới hạn {r0} (hàm `random_prime`)"
+        if short_name == "prime_range" and args_raw:
+            return f"danh sách các số nguyên tố trong khoảng {', '.join(args_raw)} (`prime_range`)"
+        if short_name in ("euler_phi", "totient") and r0:
+            return f"giá trị hàm phi Euler `φ({safe_unparse(node.args[0])})` — số lượng số nguyên dương nhỏ hơn và nguyên tố cùng nhau với {r0}" if detailed else f"hàm phi Euler của {r0}"
+        if short_name in ("legendre_symbol", "legendre") and len(args_raw) >= 2:
+            return f"ký hiệu Legendre `({safe_unparse(node.args[0])}/{safe_unparse(node.args[1])})` kiểm tra {r0} có phải thặng dư bậc hai modulo {r1} hay không"
+        if short_name in ("jacobi_symbol", "jacobi", "kronecker", "kronecker_symbol") and len(args_raw) >= 2:
+            return f"ký hiệu `{short_name}` của {r0} theo {r1} (kiểm tra tính thặng dư bậc hai)"
+        if short_name in ("continued_fraction", "continued_fraction_iterator") and r0:
+            return f"khai triển liên phân số của {r0} (thường dùng trong tấn công Wiener lên RSA)" if detailed else f"liên phân số của {r0}"
+        if short_name in ("convergents", "continued_fraction_convergents") and r0:
+            return f"dãy các phân số xấp xỉ (convergents) từ liên phân số {r0}"
+        if short_name in ("ideal", "Ideal") and args_raw:
+            return f"ideal sinh bởi các đa thức {', '.join(args_raw)} (thường dùng để tính cơ sở Gröbner)"
+        if short_name == "resultant" and len(args_raw) >= 2:
+            return f"kết thức (resultant) giữa hai đa thức {r0} và {r1} để khử ẩn chung"
+        if short_name == "discriminant" and r0:
+            return f"biệt thức (discriminant) của đa thức/đường cong {r0}"
+        if short_name == "nth_root" and len(args_raw) >= 2:
+            return f"căn bậc {r1} của {r0} (hàm `nth_root`)"
+        if short_name == "is_square" and r0:
+            return f"kiểm tra {r0} có phải là số chính phương (hoặc bình phương trong vành) hay không"
+        if short_name == "Integer" and r0:
+            return f"chuyển {r0} thành số nguyên lớn của SageMath (`Integer`)"
+        if short_name == "Rational" and args_raw:
+            return f"tạo số hữu tỉ chính xác từ {', '.join(args_raw)} (`Rational`)"
+        if short_name in ("RealField", "ComplexField"):
+            prec = f" với độ chính xác {r0} bit" if r0 else ""
+            fname_vn = "trường số thực" if short_name == "RealField" else "trường số phức"
+            return f"{fname_vn}{prec} (`{short_name}`)"
+        if short_name == "IntegerMatrix" and args_raw:
+            return f"ma trận số nguyên hiệu năng cao (`fpylll.IntegerMatrix`) với tham số {', '.join(args_raw)}"
+        if short_name in ("LLL", "BKZ") and r0:
+            return f"áp dụng thuật toán rút gọn cơ sở lưới `{short_name}` lên ma trận {r0} để tìm các vector ngắn"
+
+        # ---- 2. MẬT MÃ HỌC: PyCryptodome / gmpy2 / Cryptography / FactorDB / RandCrack ----
         if short_name == "bytes_to_long":
             if detailed:
                 return f"kết quả chuyển {a0} (dạng byte) thành một số nguyên lớn (`int`) theo chuẩn big-endian (hàm `bytes_to_long`)" if a0 else "chuyển chuỗi byte thành số nguyên lớn (`bytes_to_long`)"
@@ -2468,15 +2732,15 @@ class ExprTranslator:
                 return f"nghịch đảo modulo của {r0} mod {r1} (`{short_name}`)"
             return f"tính nghịch đảo modulo (`{short_name}`)"
 
-        if short_name in ("GCD", "gcd"):
+        if short_name in ("GCD", "gcd", "igcd"):
             if len(args_raw) >= 2:
                 all_r = join_vn_list(args_raw)
                 return f"ước chung lớn nhất (ƯCLN) của {all_r} (hàm `{short_name}`)" if detailed else f"ƯCLN của {all_r} (`{short_name}`)"
             return f"tìm ước chung lớn nhất (`{short_name}`)"
 
-        if short_name == "lcm" and len(args_raw) >= 2:
+        if short_name in ("lcm", "ilcm") and len(args_raw) >= 2:
             all_r = join_vn_list(args_raw)
-            return f"bội chung nhỏ nhất (BCNN) của {all_r} (hàm `lcm`)" if detailed else f"BCNN của {all_r} (`lcm`)"
+            return f"bội chung nhỏ nhất (BCNN) của {all_r} (hàm `{short_name}`)" if detailed else f"BCNN của {all_r} (`{short_name}`)"
 
         if short_name == "isPrime" and r0:
             return f"kiểm tra {r0} có phải là số nguyên tố hay không (hàm `isPrime`)"
@@ -2499,16 +2763,165 @@ class ExprTranslator:
         if short_name == "unpad" and len(args_raw) >= 2:
             return f"dữ liệu {r0} sau khi gỡ bỏ lớp đệm (padding) theo kích thước khối {r1} byte (hàm `unpad`)" if detailed else f"gỡ padding {r1} byte khỏi {r0}"
 
+        if short_name in ("strxor", "strxor_c", "xor") and len(args_raw) >= 2:
+            return f"kết quả phép XOR từng byte giữa {join_vn_list(args_raw)} (hàm `{short_name}`)" if detailed else f"XOR byte giữa {join_vn_list(args_raw)}"
+
         if short_name == "iroot" and len(args_raw) >= 2:
             return f"cặp `(căn_nguyên, là_chính_phương)` của căn bậc {r1} của số nguyên {r0} (hàm `iroot`)" if detailed else f"khai căn nguyên bậc {r1} của {r0} (`iroot`)"
 
-        if short_name == "next_prime" and r0:
-            return f"số nguyên tố kế tiếp lớn hơn {r0} (hàm `next_prime`)"
+        if short_name in ("mpz", "mpq", "mpfr") and r0:
+            gmp_map = {"mpz": "số nguyên lớn tốc độ cao (`gmpy2.mpz`)", "mpq": "phân số chính xác (`gmpy2.mpq`)", "mpfr": "số thực độ chính xác cao (`gmpy2.mpfr`)"}
+            return f"chuyển {r0} thành {gmp_map[short_name]}"
+
+        if short_name == "divm" and len(args_raw) >= 3:
+            return f"kết quả phép chia modulo `{safe_unparse(node.args[0])} / {safe_unparse(node.args[1])} mod {safe_unparse(node.args[2])}` (`gmpy2.divm`)"
+
+        if short_name == "popcount" and r0:
+            return f"số lượng bit `1` trong biểu diễn nhị phân của {r0} (`popcount`)"
+
+        if short_name in ("PBKDF2", "scrypt", "HKDF") and args_raw:
+            return f"dẫn xuất khóa mật mã an toàn bằng thuật toán `{short_name}` từ {', '.join(args_raw[:2])}"
+
+        if short_name in ("Fernet", "AESGCM", "ChaCha20Poly1305") and r0:
+            return f"khởi tạo bộ mã hóa đối xứng có xác thực `{short_name}` với khóa {r0}"
+
+        if short_name == "FactorDB" and r0:
+            return f"tạo đối tượng tra cứu phân tích thừa số nguyên tố cho {r0} trên cơ sở dữ liệu FactorDB"
+
+        if short_name == "RandCrack":
+            return "khởi tạo bộ phá khóa `RandCrack` để khôi phục trạng thái và dự đoán bộ sinh số ngẫu nhiên MT19937"
 
         if canonical_name in ("Crypto.Util.number.size", "Cryptodome.Util.number.size") and r0:
             return f"số bit cần dùng để biểu diễn số nguyên {r0} (hàm `size`)"
 
-        # ---- 2. HÀM BĂM (hashlib) & MÃ HÓA (base64 / binascii) & SECRETS ----
+        # ---- 3. BỘ GIẢI RÀNG BUỘC Z3 (SMT SOLVER - CTF CRYPTO & REVERSE) ----
+        if short_name == "Solver":
+            return "khởi tạo bộ giải hệ ràng buộc Z3 (`Solver`) để thêm điều kiện và tự động tìm nghiệm"
+        if short_name == "Optimize":
+            return "khởi tạo bộ tối ưu hóa ràng buộc Z3 (`Optimize`) để tìm nghiệm cực tiểu/cực đại"
+        if short_name == "BitVec" and len(args_raw) >= 2:
+            return f"tạo ẩn kiểu vector bit Z3 tên {r0} có độ dài {r1} bit (`BitVec`)"
+        if short_name == "BitVecs" and len(args_raw) >= 2:
+            return f"tạo nhiều ẩn vector bit Z3 ({r0}), mỗi ẩn dài {r1} bit (`BitVecs`)"
+        if short_name == "BitVecVal" and len(args_raw) >= 2:
+            return f"hằng số vector bit Z3 có giá trị {r0} với độ dài {r1} bit (`BitVecVal`)"
+        if short_name == "Int" and r0:
+            return f"tạo ẩn số nguyên Z3 tên {r0} (`z3.Int`)"
+        if short_name == "Ints" and r0:
+            return f"tạo nhiều ẩn số nguyên Z3 ({r0}) cùng lúc (`z3.Ints`)"
+        if short_name in ("Real", "Reals") and r0:
+            return f"tạo ẩn số thực Z3 ({r0}) (`z3.{short_name}`)"
+        if short_name in ("Bool", "Bools") and r0:
+            return f"tạo ẩn logic đúng/sai Z3 ({r0}) (`z3.{short_name}`)"
+        if short_name in ("And", "Or", "Xor") and args_raw:
+            op_vn = {"And": "hội (AND)", "Or": "tuyển (OR)", "Xor": "XOR logic"}[short_name]
+            return f"ràng buộc {op_vn} của Z3 trên ({', '.join(args_raw)})"
+        if short_name == "Not" and r0:
+            return f"ràng buộc phủ định logic của {r0} trong Z3 (`Not`)"
+        if short_name == "Distinct" and args_raw:
+            return f"ràng buộc tất cả các ẩn ({', '.join(args_raw)}) phải có giá trị đôi một khác nhau (`z3.Distinct`)"
+        if short_name == "Implies" and len(args_raw) >= 2:
+            return f"ràng buộc kéo theo: nếu {r0} đúng thì {r1} phải đúng (`z3.Implies`)"
+        if short_name == "If" and len(args_raw) >= 3:
+            return f"biểu thức điều kiện Z3: nếu {r0} đúng thì lấy {r1}, ngược lại lấy {r2}"
+        if short_name == "LShR" and len(args_raw) >= 2:
+            return f"phép dịch phải logic không dấu (Logical Shift Right) {r0} đi {r1} bit trong Z3"
+        if short_name in ("RotateLeft", "RotateRight") and len(args_raw) >= 2:
+            dir_vn = "trái" if short_name == "RotateLeft" else "phải"
+            return f"phép xoay vòng bit sang {dir_vn} cho {r0} đi {r1} bit trong Z3"
+        if short_name == "Extract" and len(args_raw) >= 3:
+            return f"trích xuất các bit từ vị trí {r0} xuống {r1} của {r2} trong Z3 (`Extract`)"
+        if short_name == "Concat" and args_raw:
+            return f"nối liền các vector bit ({', '.join(args_raw)}) thành một vector bit lớn trong Z3"
+        if short_name in ("ZeroExt", "SignExt") and len(args_raw) >= 2:
+            ext_vn = "mở rộng thêm bit 0" if short_name == "ZeroExt" else "mở rộng giữ dấu"
+            return f"{ext_vn} thêm {r0} bit vào đầu {r1} trong Z3 (`{short_name}`)"
+
+        # ---- 4. TOÁN BIỂU TƯỢNG & TÍNH TOÁN KHOA HỌC (SYMPY, NUMPY, SCIPY, FRACTIONS, DECIMAL) ----
+        if short_name in ("Symbol", "symbols", "var") and args_raw:
+            return f"khai báo biến ẩn toán học biểu tượng ({', '.join(args_raw)}) để lập phương trình (`{short_name}`)"
+        if short_name == "solve" and args_raw:
+            return f"giải phương trình/hệ phương trình biểu tượng {', '.join(args_raw)} (`solve`)"
+        if short_name == "nsolve" and args_raw:
+            return f"tìm nghiệm xấp xỉ số học cho phương trình {', '.join(args_raw)} (`nsolve`)"
+        if short_name == "simplify" and r0:
+            return f"rút gọn biểu thức toán học/ràng buộc {r0} (`simplify`)"
+        if short_name == "expand" and r0:
+            return f"khai triển biểu thức đại số {r0} (`expand`)"
+        if short_name == "diff" and args_raw:
+            return f"tính đạo hàm của {r0}" + (f" theo biến {r1}" if r1 else "") + " (`diff`)"
+        if short_name == "integrate" and args_raw:
+            return f"tính tích phân của {r0}" + (f" theo {r1}" if r1 else "") + " (`integrate`)"
+        if short_name == "limit" and len(args_raw) >= 3:
+            return f"tính giới hạn của {r0} khi {r1} tiến tới {r2} (`limit`)"
+        if short_name == "factorint" and r0:
+            return f"phân tích số nguyên {r0} thành từ điển `{{thừa_số_nguyên_tố: số_mũ}}` (`sympy.factorint`)"
+        if short_name == "sqrt_mod" and len(args_raw) >= 2:
+            return f"tính căn bậc hai của {r0} theo modulo {r1} (thuật toán Tonelli-Shanks, `sqrt_mod`)"
+        if short_name == "nthroot_mod" and len(args_raw) >= 3:
+            return f"tính căn bậc {r1} của {r0} theo modulo {r2} (`nthroot_mod`)"
+        if short_name == "Fraction" and args_raw:
+            return f"tạo phân số tối giản chính xác từ {', '.join(args_raw)} (`Fraction`)"
+        if short_name == "Decimal" and r0:
+            return f"tạo số thập phân độ chính xác cao từ {r0} (`Decimal`)"
+
+        if mod_prefix.startswith(("numpy", "np", "scipy")) or short_name in ("linspace", "arange", "matmul", "vstack", "hstack"):
+            if short_name == "array" and r0:
+                return f"tạo mảng nhiều chiều NumPy (`ndarray`) từ {r0}"
+            if short_name == "zeros" and r0:
+                return f"tạo mảng/ma trận toàn số `0` có kích thước {r0}"
+            if short_name == "ones" and r0:
+                return f"tạo mảng/ma trận toàn số `1` có kích thước {r0}"
+            if short_name == "eye" and r0:
+                return f"tạo ma trận đơn vị kích thước `{safe_unparse(node.args[0])} x {safe_unparse(node.args[0])}`"
+            if short_name == "arange" and args_raw:
+                return f"tạo mảng NumPy các số cách đều nhau ({', '.join(args_raw)})"
+            if short_name == "linspace" and len(args_raw) >= 2:
+                return f"tạo mảng các điểm chia đều từ {r0} đến {r1}" + (f" gồm {r2} điểm" if r2 else "")
+            if short_name in ("dot", "matmul") and len(args_raw) >= 2:
+                return f"tính tích vô hướng / phép nhân ma trận giữa {r0} và {r1}"
+            if short_name == "inv" and r0:
+                return f"tính ma trận nghịch đảo của {r0}"
+            if short_name == "det" and r0:
+                return f"tính định thức của ma trận {r0}"
+            if short_name == "eig" and r0:
+                return f"tính các trị riêng và vector riêng của ma trận {r0}"
+            if short_name == "svd" and r0:
+                return f"phân tích giá trị suy biến (SVD) của ma trận {r0}"
+            if short_name == "norm" and r0:
+                return f"tính chuẩn (độ dài vector/ma trận) của {r0}"
+            if short_name in ("mean", "median", "std") and r0:
+                stat_vn = {"mean": "giá trị trung bình", "median": "trung vị", "std": "độ lệch chuẩn"}[short_name]
+                return f"tính {stat_vn} của các phần tử trong {r0}"
+            if short_name in ("argmax", "argmin") and r0:
+                ex_vn = "lớn nhất" if short_name == "argmax" else "nhỏ nhất"
+                return f"tìm vị trí (chỉ số) của phần tử {ex_vn} trong {r0}"
+            if short_name in ("vstack", "hstack", "concatenate") and r0:
+                return f"ghép nối các mảng/ma trận {r0} ({short_name})"
+
+        # ---- 5. CTF PWNTOOLS (KẾT NỐI SERVER, ĐÓNG GÓI BYTE, GIẢI MÃ NHANH) ----
+        if short_name in ("remote", "connect") and len(args_raw) >= 2:
+            return f"mở kết nối mạng TCP tới máy chủ {r0} cổng {r1} (Pwntools `{short_name}`)"
+        if short_name == "process" and r0:
+            return f"khởi chạy tiến trình cục bộ {r0} để giao tiếp trực tiếp (Pwntools `process`)"
+        if short_name in ("p8", "p16", "p32", "p64") and r0:
+            bits = short_name[1:]
+            return f"đóng gói số nguyên {r0} thành chuỗi byte {bits}-bit (mặc định little-endian, `{short_name}`)"
+        if short_name in ("u8", "u16", "u32", "u64") and r0:
+            bits = short_name[1:]
+            return f"giải nén chuỗi byte {bits}-bit {r0} thành số nguyên (`{short_name}`)"
+        if short_name == "enhex" and r0:
+            return f"chuyển chuỗi byte {r0} sang chuỗi hệ thập lục phân hex (`enhex`)"
+        if short_name == "unhex" and r0:
+            return f"chuyển chuỗi hệ thập lục phân hex {r0} thành chuỗi byte (`unhex`)"
+        if short_name == "b64e" and r0:
+            return f"mã hóa {r0} sang chuỗi Base64 (`pwn.b64e`)"
+        if short_name == "b64d" and r0:
+            return f"giải mã chuỗi Base64 {r0} về dữ liệu byte (`pwn.b64d`)"
+        if short_name == "cyclic" and r0:
+            return f"tạo chuỗi mẫu tuần hoàn De Bruijn dài {r0} byte để tìm offset tràn bộ đệm"
+
+        # ---- 6. HÀM BĂM (hashlib) & MÃ HÓA (base64 / binascii) & SECRETS ----
         hash_labels = {
             "md5": "MD5", "sha1": "SHA-1", "sha224": "SHA-224",
             "sha256": "SHA-256", "sha384": "SHA-384", "sha512": "SHA-512", "sha3_256": "SHA3-256",
@@ -2521,6 +2934,14 @@ class ExprTranslator:
             return f"kết quả mã hóa {a0} sang định dạng Base64 (hàm `b64encode`)"
         if short_name == "b64decode" and a0:
             return f"kết quả giải mã chuỗi Base64 {a0} về dữ liệu byte gốc (hàm `b64decode`)"
+        if short_name == "b32encode" and a0:
+            return f"kết quả mã hóa {a0} sang định dạng Base32 (hàm `b32encode`)"
+        if short_name == "b32decode" and a0:
+            return f"kết quả giải mã chuỗi Base32 {a0} về dữ liệu byte gốc (hàm `b32decode`)"
+        if short_name == "b85encode" and a0:
+            return f"kết quả mã hóa {a0} sang định dạng Base85 (hàm `b85encode`)"
+        if short_name == "b85decode" and a0:
+            return f"kết quả giải mã chuỗi Base85 {a0} về dữ liệu byte gốc (hàm `b85decode`)"
         if short_name == "urlsafe_b64encode" and a0:
             return f"kết quả mã hóa {a0} sang Base64 an toàn cho URL"
         if short_name == "urlsafe_b64decode" and a0:
@@ -2536,7 +2957,7 @@ class ExprTranslator:
         if short_name == "randbelow" and r0:
             return f"số nguyên ngẫu nhiên an toàn mật mã trong khoảng `0` đến `{safe_unparse(node.args[0])} - 1`"
 
-        # ---- 3. TOÁN HỌC (math) ----
+        # ---- 7. TOÁN HỌC CHUẨN (math) ----
         if short_name == "sqrt" and r0:
             return f"căn bậc hai của {r0} (hàm `sqrt`)"
         if short_name == "isqrt" and r0:
@@ -2665,18 +3086,145 @@ class ExprTranslator:
 
             if canonical_attr in ("AES.new", "Crypto.Cipher.AES.new", "Cryptodome.Cipher.AES.new"):
                 return f"khởi tạo bộ mã hóa đối xứng AES với khóa và chế độ ({', '.join(args_raw)})"
+            if canonical_attr in ("DES.new", "DES3.new", "ChaCha20.new", "ARC4.new", "Salsa20.new", "PKCS1_OAEP.new", "PKCS1_v1_5.new"):
+                return f"khởi tạo bộ mã hóa `{root_parts[-1]}` với tham số ({', '.join(args_raw)})"
             if canonical_attr in ("RSA.generate", "Crypto.PublicKey.RSA.generate") and args_raw:
                 return f"sinh cặp khóa RSA mới có độ dài {args_raw[0]} bit"
             if canonical_attr in ("RSA.import_key", "Crypto.PublicKey.RSA.import_key") and args_raw:
                 return f"nạp khóa RSA từ dữ liệu {args_raw[0]}"
+            if canonical_attr in ("RSA.construct", "Crypto.PublicKey.RSA.construct") and args_raw:
+                return f"dựng đối tượng khóa RSA từ các tham số toán học {args_raw[0]}"
+            if canonical_attr in ("Shamir.split", "Crypto.Protocol.SecretSharing.Shamir.split") and args_raw:
+                return f"chia bí mật thành nhiều mảnh theo lược đồ Shamir ({', '.join(args_raw)})"
+            if canonical_attr in ("Shamir.combine", "Crypto.Protocol.SecretSharing.Shamir.combine") and args_raw:
+                return f"tái tạo lại bí mật ban đầu từ các mảnh Shamir {args_raw[0]}"
+            if canonical_attr in ("SHA256.new", "SHA512.new", "SHA1.new", "MD5.new", "HMAC.new"):
+                return f"khởi tạo đối tượng băm/xác thực `{root_parts[-1]}`" + (f" từ {args_raw[0]}" if args_raw else "")
             if method == "now" and resolved_root.endswith("datetime"):
                 return "lấy ngày giờ hiện tại của hệ thống (`datetime.now()`)"
 
             known_mod_desc = self._describe_known_library_call(canonical_attr, method, args, args_raw, node, detailed)
-            if known_mod_desc and (root_parts[0] in self.import_map or root_parts[0] in ("math", "random", "json", "re", "os", "sys", "time", "datetime", "hashlib", "base64", "binascii", "secrets", "struct", "heapq", "itertools", "functools", "collections", "gmpy2")):
+            if known_mod_desc and (root_parts[0] in self.import_map or root_parts[0] in ("math", "random", "json", "re", "os", "sys", "time", "datetime", "hashlib", "base64", "binascii", "secrets", "struct", "heapq", "itertools", "functools", "collections", "gmpy2", "sympy", "sp", "numpy", "np", "scipy", "z3", "sage", "pwn", "fpylll", "LLL", "BKZ")):
                 return known_mod_desc
 
-            # 2. Các phương thức phổ biến của chuỗi, danh sách, từ điển, bytes, số nguyên, tệp, mật mã
+            # 2. Các phương thức chuyên sâu cho Toán học / SageMath / Lưới / ECC / Z3 / CTF Pwntools / Crypto
+            if method == "small_roots":
+                kw_info = ", ".join(f"`{kw.arg}={safe_unparse(kw.value)}`" for kw in node.keywords if kw.arg)
+                extra = f" (tham số {kw_info})" if kw_info else ""
+                if detailed:
+                    return f"chạy thuật toán Coppersmith (`.small_roots()`) trên đa thức {obj_bt} để tìm các nghiệm nhỏ theo modulo{extra}"
+                return f"tìm nghiệm nhỏ của đa thức {obj_bt} bằng Coppersmith{extra}"
+            if method == "roots":
+                return f"tìm tất cả các nghiệm của đa thức {obj_bt}" + (f" trong {args_raw[0]}" if args_raw else "")
+            if method == "monic":
+                return f"chuẩn hóa đa thức {obj_bt} về dạng đơn khởi (monic — chia toàn bộ cho hệ số bậc cao nhất để hệ số dẫn đầu bằng `1`)" if detailed else f"chuẩn hóa đa thức {obj_bt} về dạng monic"
+            if method == "gen":
+                return f"lấy biến ẩn (phần tử sinh) của vành/nhóm {obj_bt}" + (f" tại vị trí {args_raw[0]}" if args_raw else "")
+            if method == "gens":
+                return f"lấy danh sách các biến ẩn / phần tử sinh của {obj_bt}"
+            if method == "change_ring" and args_raw:
+                target_ring = self._describe_ring_arg(node.args[0], False)
+                return f"chuyển hệ số của {obj_bt} sang {target_ring} (`.change_ring()`)"
+            if method == "lift":
+                return f"nâng phần tử {obj_bt} từ vành modulo lên số nguyên thông thường `ZZ` (`.lift()`)"
+            if method == "LLL":
+                return f"áp dụng thuật toán rút gọn cơ sở lưới LLL lên ma trận {obj_bt} để tìm các vector ngắn gần trực giao" if detailed else f"rút gọn lưới ma trận {obj_bt} bằng LLL"
+            if method == "BKZ":
+                return f"áp dụng thuật toán rút gọn cơ sở lưới BKZ (mạnh hơn LLL) lên ma trận {obj_bt}" if detailed else f"rút gọn lưới ma trận {obj_bt} bằng BKZ"
+            if method in ("echelon_form", "rref"):
+                return f"đưa ma trận {obj_bt} về dạng bậc thang rút gọn (khử Gauss, `.{method}()`)"
+            if method == "solve_left" and args_raw:
+                return f"giải hệ phương trình tuyến tính `x * {obj_raw} = {safe_unparse(node.args[0])}` tìm vector `x`"
+            if method == "solve_right" and args_raw:
+                return f"giải hệ phương trình tuyến tính `{obj_raw} * x = {safe_unparse(node.args[0])}` tìm vector `x`"
+            if method in ("kernel", "left_kernel", "right_kernel"):
+                return f"tìm không gian hạch (`{method}`) của ma trận {obj_bt}"
+            if method in ("det", "determinant"):
+                return f"tính định thức của ma trận {obj_bt}"
+            if method == "inverse":
+                return f"tính nghịch đảo (ma trận nghịch đảo hoặc nghịch đảo modulo) của {obj_bt}"
+            if method == "transpose":
+                return f"chuyển vị ma trận {obj_bt} (đổi hàng thành cột)"
+            if method == "order":
+                return f"tính bậc (số lượng phần tử / chu kỳ) của {obj_bt}"
+            if method == "discrete_log" and args_raw:
+                return f"tính lôgarit rời rạc của {args_raw[0]} theo phần tử sinh {obj_bt}"
+            if method == "lift_x" and args_raw:
+                return f"tìm điểm nằm trên đường cong Elliptic {obj_bt} có hoành độ `x = {safe_unparse(node.args[0])}`"
+            if method == "xy":
+                return f"lấy cặp tọa độ `(x, y)` của điểm {obj_bt} trên đường cong Elliptic"
+            if method in ("weil_pairing", "tate_pairing") and args_raw:
+                p_name = "Weil" if method == "weil_pairing" else "Tate"
+                return f"tính phép ghép cặp song tuyến {p_name} của {obj_bt} với {', '.join(args_raw)} (thường dùng trong tấn công MOV)"
+            if method == "groebner_basis":
+                return f"tính cơ sở Gröbner của hệ đa thức {obj_bt} để rút gọn và giải hệ phương trình nhiều ẩn"
+            if method == "resultant" and args_raw:
+                return f"tính kết thức (resultant) giữa đa thức {obj_bt} và {args_raw[0]} để khử ẩn"
+            if method == "degree":
+                return f"lấy bậc cao nhất của đa thức {obj_bt}"
+            if method == "coefficients":
+                return f"lấy danh sách các hệ số của đa thức {obj_bt}"
+            if method == "subs" and (args_raw or node.keywords):
+                sub_items = args_raw + [f"`{kw.arg}={safe_unparse(kw.value)}`" for kw in node.keywords if kw.arg]
+                return f"thay thế giá trị {', '.join(sub_items)} vào biểu thức/đa thức {obj_bt}"
+            if method == "factor":
+                return f"phân tích {obj_bt} thành tích các thừa số"
+            if method == "nth_root" and args_raw:
+                return f"tính căn bậc {args_raw[0]} của {obj_bt}"
+            if method == "is_square":
+                return f"kiểm tra {obj_bt} có phải là số chính phương / thặng dư bậc hai hay không"
+            if method == "sqrt":
+                return f"tính căn bậc hai của {obj_bt}"
+            if method == "check" and not args_raw:
+                return f"kiểm tra hệ ràng buộc trong bộ giải {obj_bt} có nghiệm thỏa mãn (`sat`) hay vô nghiệm (`unsat`)"
+            if method == "model" and not args_raw:
+                return f"trích xuất bộ nghiệm (model) thỏa mãn từ bộ giải Z3 {obj_bt}"
+            if method == "as_long":
+                return f"chuyển giá trị nghiệm Z3 {obj_bt} về số nguyên Python (`int`)"
+            if method == "as_signed_long":
+                return f"chuyển giá trị nghiệm Z3 {obj_bt} về số nguyên có dấu"
+            if method == "evaluate" and args_raw:
+                return f"thay nghiệm {obj_bt} vào biểu thức {args_raw[0]} để tính giá trị cụ thể"
+            if method == "recvuntil" and args_raw:
+                return f"đọc dữ liệu từ kết nối {obj_bt} cho đến khi gặp chuỗi mốc {args_raw[0]}"
+            if method == "recvline":
+                return f"đọc một dòng dữ liệu trả về từ kết nối {obj_bt}"
+            if method == "recvlines" and args_raw:
+                return f"đọc {args_raw[0]} dòng dữ liệu từ kết nối {obj_bt}"
+            if method in ("recv", "recvn"):
+                return f"nhận dữ liệu" + (f" ({args_raw[0]} byte)" if args_raw else "") + f" từ kết nối {obj_bt}"
+            if method == "recvall":
+                return f"đọc toàn bộ dữ liệu từ kết nối {obj_bt} cho đến khi đóng"
+            if method == "send" and args:
+                return f"gửi dữ liệu {args[0]} tới kết nối {obj_bt}"
+            if method == "sendline" and args:
+                return f"gửi dữ liệu {args[0]} kèm ký tự xuống dòng tới kết nối {obj_bt}"
+            if method == "sendafter" and len(args_raw) >= 2:
+                return f"chờ kết nối {obj_bt} in ra {args_raw[0]} rồi gửi {args[1]}"
+            if method == "sendlineafter" and len(args_raw) >= 2:
+                return f"chờ kết nối {obj_bt} in ra {args_raw[0]} rồi gửi {args[1]} kèm xuống dòng"
+            if method == "interactive":
+                return f"chuyển kết nối {obj_bt} sang chế độ tương tác trực tiếp với người dùng"
+            if method == "encrypt_and_digest" and args:
+                return f"mã hóa {args[0]} đồng thời sinh thẻ xác thực toàn vẹn (AEAD) bằng {obj_bt}"
+            if method == "decrypt_and_verify" and len(args) >= 2:
+                return f"giải mã {args[0]} và xác thực tính toàn vẹn bằng thẻ {args[1]} trên {obj_bt}"
+            if method == "sign" and args:
+                return f"tạo chữ ký số cho {args[0]} bằng khóa {obj_bt}"
+            if method == "verify" and args:
+                return f"xác minh chữ ký số ({', '.join(args_raw)}) bằng {obj_bt}"
+            if method == "export_key":
+                return f"xuất khóa mật mã {obj_bt} ra định dạng chuỗi PEM/DER"
+            if method == "connect":
+                return f"kết nối {obj_bt} tới máy chủ / dịch vụ từ xa"
+            if method == "get_factor_list":
+                return f"lấy danh sách các thừa số nguyên tố đã phân tích từ {obj_bt}"
+            if method == "submit" and args:
+                return f"nạp số ngẫu nhiên 32-bit {args[0]} vào {obj_bt} để khôi phục trạng thái bộ sinh số"
+            if method in ("predict_getrandbits", "predict_randint", "predict_randrange"):
+                return f"dự đoán giá trị ngẫu nhiên tiếp theo từ trạng thái đã khôi phục của {obj_bt} (`.{method}()`)"
+
+            # 3. Các phương thức phổ biến của chuỗi, danh sách, từ điển, bytes, số nguyên, tệp, mật mã
             if method == "append" and args:
                 return f"thêm phần tử {args[0]} vào cuối danh sách {obj_bt}"
             if method == "extend" and args:
@@ -2774,6 +3322,8 @@ class ExprTranslator:
             if method == "update" and args:
                 return f"cập nhật thêm dữ liệu từ {args[0]} vào {obj_bt}"
             if method == "add" and args:
+                if obj_raw.lower() in ("s", "solver", "opt", "z3_solver") or any(isinstance(a, (ast.Compare, ast.BoolOp)) for a in node.args) or len(node.args) > 1:
+                    return f"thêm ràng buộc điều kiện ({', '.join(args)}) vào bộ giải {obj_bt}"
                 return f"thêm phần tử {args[0]} vào tập hợp {obj_bt}"
             if method == "read":
                 return f"đọc nội dung từ tệp/luồng {obj_bt}"
@@ -3763,7 +4313,30 @@ ciphertext2 = pow(Message_fixed, e, N)
 
 print(ciphertext, ciphertext2)
 print(Message - Message_fixed)
-print(N)`
+print(N)`,
+
+        sage_ctf: `# Ví dụ CTF Crypto với SageMath: Khai triển vành đa thức & tấn công Coppersmith
+from sage.all import *
+from Crypto.Util.number import bytes_to_long, long_to_bytes, getPrime
+
+p = getPrime(512)
+q = getPrime(512)
+N = p * q
+e = 3
+
+# Tạo vành đa thức theo ẩn x trên vành số nguyên modulo N
+PR = PolynomialRing(Zmod(N), "x")
+x = PR.gen()
+
+# Lập đa thức f(x) và dùng thuật toán Coppersmith tìm nghiệm nhỏ
+known_prefix = bytes_to_long(b"CTF{") << 32
+c = pow(known_prefix + 12345, e, N)
+f = (known_prefix + x) ** e - c
+
+roots = f.small_roots(X=2**32, beta=1.0)
+if roots:
+    recovered = known_prefix + int(roots[0])
+    print("Khôi phục được:", long_to_bytes(recovered))`
       };
 
       // ==================== 2. TRẠNG THÁI ỨNG DỤNG ====================
